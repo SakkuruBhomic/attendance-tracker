@@ -1,0 +1,17 @@
+{
+  "name": "Attendance Tracker — Vignan IT",
+  "short_name": "Attendance",
+  "description": "Student attendance tracking, what-if class simulator, and detention threshold alerts for Vignan IT students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080C14",
+  "theme_color": "#080C14",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

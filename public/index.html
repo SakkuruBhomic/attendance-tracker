@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Attendance Tracker — Vignan Institute of Technology & Science</title>
+  <meta name="description" content="Product-grade student attendance tracking, what-if class simulator, and 75% detention threshold calculator for Vignan IT students. Zero logs, 100% private.">
+  <meta name="theme-color" content="#080C14">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+
+  <!-- Google Fonts: Space Grotesk (display/numbers) & Plus Jakarta Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       1. TOKENS & THEMING
+       ========================================================================== */
+    :root {
+      /* Typography */
+      --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+      /* Motion */
+      --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-micro: 140ms;
+      --dur-state: 260ms;
+      --dur-entrance: 520ms;
+
+      /* Layout */
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+      --container-max: 1180px;
+
+      /* Brand & Accents: Electric Emerald */
+      --accent: #00F298;
+      --accent-hover: #05DF72;
+      --accent-glow: rgba(0, 242, 152, 0.25);
+      --accent-subtle: rgba(0, 242, 152, 0.10);
+
+      /* Dark Theme (Default) */
+      --bg: #080C14;
+      --bg-ambient: radial-gradient(circle at 50% 0%, rgba(16, 44, 76, 0.35) 0%, rgba(8, 12, 20, 0) 70%);
+      --surface: #0E1626;
+      --surface-elevated: #142036;
+      --surface-hover: #192742;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(0, 242, 152, 0.6);
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+
+      /* Status Tiers */
+      --status-safe: #00F298;
+      --status-safe-bg: rgba(0, 242, 152, 0.12);
+      --status-safe-border: rgba(0, 242, 152, 0.28);
+
+      --status-warn: #F59E0B;
+      --status-warn-bg: rgba(245, 158, 11, 0.12);
+      --status-warn-border: rgba(245, 158, 11, 0.32);
+
+      --status-crit: #FF4B55;
+      --status-crit-bg: rgba(255, 75, 85, 0.12);
+      --status-crit-border: rgba(255, 75, 85, 0.32);
+
+      --shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Light Theme */
+    [data-theme="light"] {
+      --bg: #F8FAFC;
+      --bg-ambient: radial-gradient(circle at 50% 0%, rgba(220, 235, 252, 0.7) 0%, rgba(248, 250, 252, 0) 70%);
+      --surface: #FFFFFF;
+      --surface-elevated: #F1F5F9;
+      --surface-hover: #E2E8F0;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-focus: rgba(5, 150, 105, 0.5);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-glow: rgba(5, 150, 105, 0.2);
+      --accent-subtle: rgba(5, 150, 105, 0.08);
+
+      --status-safe: #059669;
+      --status-safe-bg: rgba(5, 150, 105, 0.10);
+      --status-safe-border: rgba(5, 150, 105, 0.25);
+
+      --status-warn: #D97706;
+      --status-warn-bg: rgba(217, 119, 6, 0.10);
+      --status-warn-border: rgba(217, 119, 6, 0.25);
+
+      --status-crit: #DC2626;
+      --status-crit-bg: rgba(220, 38, 38, 0.10);
+      --status-crit-border: rgba(220, 38, 38, 0.25);
+
+      --shadow-card: 0 12px 28px -8px rgba(15, 23, 42, 0.06);
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image: var(--bg-ambient);
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color var(--dur-state) var(--ease-snappy), color var(--dur-state) var(--ease-snappy);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Accessibility: Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .ambient-glow, .shimmer { display: none !important; }
+    }
+
+    /* ==========================================================================
+       3. NAVIGATION & HEADER
+       ========================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      padding: 0.75rem 1.25rem;
+    }
+
+    .header-inner {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-link {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--surface-elevated), var(--surface));
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .brand-text h1 {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-focus);
+    }
+
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       4. MAIN CONTAINER & VIEW SWITCHER
+       ========================================================================== */
+    .app-main {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3.5rem;
+    }
+
+    /* Views */
+    .view-section {
+      display: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity var(--dur-entrance) var(--ease-snappy), transform var(--dur-entrance) var(--ease-snappy);
+    }
+
+    .view-section.active {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       5. LOGIN VIEW
+       ========================================================================== */
+    .login-container {
+      max-width: 440px;
+      margin: 2.5rem auto 0;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      background: var(--accent-subtle);
+      border: 1px solid var(--status-safe-border);
+      border-radius: var(--radius-full);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 1.25rem;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 2.1rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.6rem;
+    }
+
+    .hero-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+      line-height: 1.45;
+    }
+
+    .card-login {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2rem 1.75rem;
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+
+    .field-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.45rem;
+      letter-spacing: 0.01em;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 1rem;
+      color: var(--text-muted);
+      pointer-events: none;
+      transition: color var(--dur-micro) var(--ease-snappy);
+    }
+
+    .form-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 1rem 0 2.85rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .form-input:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .form-input:focus + .input-icon,
+    .input-wrapper:focus-within .input-icon {
+      color: var(--accent);
+    }
+
+    .toggle-pwd-btn {
+      position: absolute;
+      right: 0.75rem;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      transition: color var(--dur-micro) var(--ease-snappy);
+    }
+
+    .toggle-pwd-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin: 1.25rem 0 1.5rem;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .remember-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    .btn-submit {
+      width: 100%;
+      height: 50px;
+      background: var(--accent);
+      color: #04120A;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      transition: all var(--dur-micro) var(--ease-snappy);
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px var(--accent-glow);
+    }
+
+    .btn-submit:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+
+    .privacy-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .privacy-notice svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Error Shake Animation */
+    @keyframes errorShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .shake {
+      animation: errorShake 420ms var(--ease-snappy);
+    }
+
+    .error-banner {
+      display: none;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.8rem 1rem;
+      background: var(--status-crit-bg);
+      border: 1px solid var(--status-crit-border);
+      border-radius: var(--radius-md);
+      color: var(--status-crit);
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 1.25rem;
+    }
+
+    .error-banner.show {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       6. SKELETON SHIMMER STATE
+       ========================================================================== */
+    .skeleton-view {
+      display: none;
+      max-width: var(--container-max);
+      margin: 0 auto;
+    }
+
+    .skeleton-view.active {
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 960px) {
+      .skeleton-view.active {
+        grid-template-columns: 360px 1fr;
+      }
+    }
+
+    .sk-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .shimmer {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.04) 50%, transparent 100%);
+      animation: shimmerSweep 1.6s infinite linear;
+    }
+
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .sk-box {
+      background: var(--surface-elevated);
+      border-radius: var(--radius-sm);
+    }
+
+    .sk-circle {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      margin: 0 auto 1.5rem;
+      background: var(--surface-elevated);
+    }
+
+    /* ==========================================================================
+       7. DASHBOARD VIEW (AUTHENTICATED)
+       ========================================================================== */
+    .dashboard-layout {
+      display: grid;
+      gap: 1.75rem;
+    }
+
+    @media (min-width: 980px) {
+      .dashboard-layout {
+        grid-template-columns: 370px 1fr;
+        align-items: start;
+      }
+    }
+
+    /* Snapshot banner */
+    .snapshot-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1.15rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .snapshot-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .snapshot-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .btn-xs {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 0.35rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .btn-xs:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-focus);
+    }
+
+    .btn-xs-danger {
+      color: var(--status-crit);
+    }
+
+    .btn-xs-danger:hover {
+      border-color: var(--status-crit-border);
+      background: var(--status-crit-bg);
+    }
+
+    /* Left Column: Sticky Summary */
+    .sticky-summary {
+      position: sticky;
+      top: 5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card-summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-card);
+      text-align: center;
+    }
+
+    .greeting-line {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+
+    .student-title {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 1.5rem;
+      word-break: break-word;
+    }
+
+    /* Radial Meter */
+    .meter-container {
+      position: relative;
+      width: 190px;
+      height: 190px;
+      margin: 0 auto 1.5rem;
+    }
+
+    .meter-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .meter-bg-circle {
+      fill: none;
+      stroke: var(--surface-elevated);
+      stroke-width: 14;
+    }
+
+    .meter-progress-circle {
+      fill: none;
+      stroke: var(--status-safe);
+      stroke-width: 14;
+      stroke-linecap: round;
+      stroke-dasharray: 502.6;
+      stroke-dashoffset: 502.6;
+      transition: stroke-dashoffset 850ms var(--ease-snappy), stroke var(--dur-state) var(--ease-snappy);
+    }
+
+    .meter-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .meter-pct {
+      font-family: var(--font-display);
+      font-size: 2.75rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .meter-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      margin-top: 0.25rem;
+    }
+
+    /* Status Buffer Pill */
+    .status-buffer-box {
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      transition: all var(--dur-state) var(--ease-snappy);
+    }
+
+    .status-safe-card {
+      background: var(--status-safe-bg);
+      border: 1px solid var(--status-safe-border);
+      color: var(--status-safe);
+    }
+
+    .status-warn-card {
+      background: var(--status-warn-bg);
+      border: 1px solid var(--status-warn-border);
+      color: var(--status-warn);
+    }
+
+    .status-crit-card {
+      background: var(--status-crit-bg);
+      border: 1px solid var(--status-crit-border);
+      color: var(--status-crit);
+    }
+
+    .stats-grid-dual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      text-align: left;
+    }
+
+    .stat-mini-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+    }
+
+    .stat-mini-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .stat-mini-value {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 0.2rem;
+    }
+
+    /* Right Column: Toolbar & Subject List */
+    .dashboard-content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Filter & Controls Toolbar */
+    .toolbar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .toolbar-row-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .search-input-box {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .search-input-box input {
+      width: 100%;
+      height: 40px;
+      padding: 0 1rem 0 2.4rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+    }
+
+    .search-input-box input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .search-icon-pos {
+      position: absolute;
+      left: 0.8rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .sort-select {
+      height: 40px;
+      padding: 0 0.85rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .sort-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .chip-btn {
+      padding: 0.4rem 0.8rem;
+      border-radius: var(--radius-full);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .chip-btn:hover {
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .chip-btn.active {
+      background: var(--accent-subtle);
+      border-color: var(--status-safe-border);
+      color: var(--accent);
+    }
+
+    .chip-badge {
+      display: inline-block;
+      padding: 0.1rem 0.45rem;
+      border-radius: var(--radius-full);
+      background: var(--surface);
+      font-size: 0.72rem;
+    }
+
+    /* Subject Cards List */
+    .subject-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      list-style: none;
+    }
+
+    .subject-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: border-color var(--dur-micro) var(--ease-snappy), transform var(--dur-micro) var(--ease-snappy), box-shadow var(--dur-micro) var(--ease-snappy);
+    }
+
+    .subject-card:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.3);
+    }
+
+    .subject-header-btn {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 1.15rem 1.25rem;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .subject-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      width: 100%;
+    }
+
+    .subject-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+
+    .subject-meta-tag {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.2rem;
+    }
+
+    .subject-score-badge {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .subject-score-pct {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .subject-score-ratio {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 0.2rem;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--surface-elevated);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: var(--radius-full);
+      transition: width 650ms var(--ease-snappy), background-color var(--dur-state) var(--ease-snappy);
+    }
+
+    .progress-threshold-mark {
+      position: absolute;
+      left: 75%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.4);
+      z-index: 2;
+    }
+
+    .subject-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .action-tip {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .chevron-icon {
+      color: var(--text-muted);
+      transition: transform var(--dur-state) var(--ease-snappy);
+    }
+
+    .subject-card.expanded .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    /* What-If Simulator Panel (Accordion Content) */
+    .whatif-panel {
+      display: none;
+      padding: 1.25rem;
+      background: var(--surface-elevated);
+      border-top: 1px solid var(--border);
+    }
+
+    .subject-card.expanded .whatif-panel {
+      display: block;
+      animation: expandPanel 240ms var(--ease-snappy);
+    }
+
+    @keyframes expandPanel {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .whatif-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .whatif-title {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--text-primary);
+    }
+
+    .whatif-projected-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: var(--radius-full);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .whatif-controls {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.5rem 0.85rem;
+    }
+
+    .stepper-label {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .stepper-buttons {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .step-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 1.1rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .step-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .step-val {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .range-slider {
+      width: 100%;
+      height: 6px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .preset-btn {
+      padding: 0.3rem 0.65rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-snappy);
+    }
+
+    .preset-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .whatif-outcome-note {
+      font-size: 0.82rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      margin-top: 0.5rem;
+      font-weight: 600;
+    }
+
+    /* Empty search state */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+    }
+
+    /* ==========================================================================
+       8. UTILITIES & TOASTS
+       ========================================================================== */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Color utility classes */
+    .text-safe { color: var(--status-safe) !important; }
+    .text-warn { color: var(--status-warn) !important; }
+    .text-crit { color: var(--status-crit) !important; }
+    .bg-safe { background-color: var(--status-safe) !important; }
+    .bg-warn { background-color: var(--status-warn) !important; }
+    .bg-crit { background-color: var(--status-crit) !important; }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       TOP NAVIGATION BAR
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <a href="#" class="brand-link" id="brandResetBtn" aria-label="Attendance Tracker Home">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Attendance Tracker</h1>
+          <span>Vignan IT • JNTUK</span>
+        </div>
+      </a>
+
+      <div class="nav-actions">
+        <!-- Theme Toggle -->
+        <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <!-- Logout / Switch Student -->
+        <button type="button" class="icon-btn" id="logoutBtn" style="display:none;" aria-label="Log out or switch student" title="Switch Student">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN APPLICATION CONTAINER
+       ======================================================================== -->
+  <main class="app-main">
+
+    <!-- ======================================================================
+         1. LOGIN VIEW
+         ====================================================================== -->
+    <section class="view-section active" id="loginView">
+      <div class="login-container">
+
+        <div class="hero-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          Real-time College Sync
+        </div>
+
+        <h2 class="hero-title">Stay Above the Line.</h2>
+        <p class="hero-subtitle">Instant attendance tracking, live what-if simulation, and detention threshold alerts for Vignan IT students.</p>
+
+        <!-- Error Toast Banner -->
+        <div class="error-banner" id="errorBanner" role="alert" aria-live="assertive">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span id="errorMessage">Invalid student ID or password.</span>
+        </div>
+
+        <div class="card-login" id="loginCard">
+          <form id="attendanceForm" autocomplete="off" novalidate>
+            
+            <div class="field-group">
+              <label for="studentId" class="field-label">Student ID (Roll Number)</label>
+              <div class="input-wrapper">
+                <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <input type="text" id="studentId" name="studentId" class="form-input"
+                       placeholder="e.g. 26L31A05DJ" required maxlength="20"
+                       autocapitalize="characters" autocomplete="username" spellcheck="false">
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label">
+                <label for="password">Portal Password</label>
+              </div>
+              <div class="input-wrapper">
+                <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <input type="password" id="password" name="password" class="form-input"
+                       placeholder="••••••••••••" required maxlength="64"
+                       autocomplete="current-password">
+                <button type="button" class="toggle-pwd-btn" id="togglePwdBtn" aria-label="Toggle password visibility">
+                  <svg id="eyeShowIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  <svg id="eyeHideIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Opt-in Remember Me Checkbox -->
+            <label class="remember-row">
+              <input type="checkbox" id="rememberMe">
+              <span>Remember me on this device (stores snapshot, never password)</span>
+            </label>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn-submit" id="submitBtn">
+              <span id="btnText">Check Attendance</span>
+              <svg id="btnArrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+              </svg>
+            </button>
+
+            <!-- Privacy Guarantee Note -->
+            <div class="privacy-notice">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <span>Your password is used once over direct HTTPS to authenticate with the college portal and is never stored, logged, or tracked.</span>
+            </div>
+
+          </form>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         2. SKELETON SHIMMER VIEW
+         ====================================================================== -->
+    <section class="skeleton-view" id="skeletonView" aria-hidden="true">
+      <div class="sk-card">
+        <div class="shimmer"></div>
+        <div class="sk-box" style="height: 20px; width: 40%; margin-bottom: 1.5rem;"></div>
+        <div class="sk-circle"></div>
+        <div class="sk-box" style="height: 38px; width: 90%; margin: 0 auto 1.5rem;"></div>
+        <div class="sk-box" style="height: 60px; width: 100%;"></div>
+      </div>
+      <div class="sk-card">
+        <div class="shimmer"></div>
+        <div class="sk-box" style="height: 44px; width: 100%; margin-bottom: 1.25rem;"></div>
+        <div class="sk-box" style="height: 80px; width: 100%; margin-bottom: 0.85rem;"></div>
+        <div class="sk-box" style="height: 80px; width: 100%; margin-bottom: 0.85rem;"></div>
+        <div class="sk-box" style="height: 80px; width: 100%;"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         3. DASHBOARD VIEW (AUTHENTICATED)
+         ====================================================================== -->
+    <section class="view-section" id="dashboardView">
+      <div class="dashboard-layout">
+
+        <!-- Snapshot Banner (if viewing cached snapshot) -->
+        <div class="snapshot-bar" id="snapshotBanner" style="display:none;">
+          <div class="snapshot-pill">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            <span id="snapshotTimeText">Viewing saved snapshot</span>
+          </div>
+          <div class="snapshot-actions">
+            <button type="button" class="btn-xs" id="syncNowBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              Sync Fresh
+            </button>
+            <button type="button" class="btn-xs btn-xs-danger" id="clearDataBtn">
+              Clear My Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Left Sticky Summary Column -->
+        <aside class="sticky-summary">
+          <div class="card-summary">
+            <div class="greeting-line" id="greetingLine">Good Evening</div>
+            <h2 class="student-title" id="studentNameDisplay">Student</h2>
+
+            <!-- Radial Overall Gauge -->
+            <div class="meter-container">
+              <svg class="meter-svg" viewBox="0 0 190 190">
+                <circle class="meter-bg-circle" cx="95" cy="95" r="80"/>
+                <circle class="meter-progress-circle" id="meterProgress" cx="95" cy="95" r="80"/>
+              </svg>
+              <div class="meter-center">
+                <div class="meter-pct tabular-nums" id="overallPctDisplay">0.0%</div>
+                <div class="meter-label">Total Attendance</div>
+              </div>
+            </div>
+
+            <!-- Buffer Statement Box -->
+            <div class="status-buffer-box status-safe-card" id="overallBufferBox">
+              <span id="overallBufferText">Calculating your status…</span>
+            </div>
+
+            <!-- Stats Pair -->
+            <div class="stats-grid-dual">
+              <div class="stat-mini-card">
+                <div class="stat-mini-label">Classes Attended</div>
+                <div class="stat-mini-value tabular-nums" id="totalAttendedDisplay">0</div>
+              </div>
+              <div class="stat-mini-card">
+                <div class="stat-mini-label">Total Held</div>
+                <div class="stat-mini-value tabular-nums" id="totalHeldDisplay">0</div>
+              </div>
+            </div>
+
+          </div>
+        </aside>
+
+        <!-- Right Content Column: Toolbar & Subject Cards -->
+        <div class="dashboard-content">
+          
+          <!-- Filter & Controls Toolbar -->
+          <div class="toolbar-card">
+            <div class="toolbar-row-top">
+              <div class="search-input-box">
+                <svg class="search-icon-pos" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" id="subjectSearchInput" placeholder="Filter subjects by name or code…">
+              </div>
+
+              <select class="sort-select" id="sortSelect" aria-label="Sort subjects">
+                <option value="lowest">Sort: Lowest Attendance First</option>
+                <option value="highest">Sort: Highest Attendance First</option>
+                <option value="name">Sort: Name (A – Z)</option>
+                <option value="classes">Sort: Most Classes Held</option>
+              </select>
+            </div>
+
+            <!-- Filter Status Chips -->
+            <div class="filter-chips" role="group" aria-label="Filter subjects by attendance status">
+              <button type="button" class="chip-btn active" data-filter="all">
+                All <span class="chip-badge" id="countAll">0</span>
+              </button>
+              <button type="button" class="chip-btn" data-filter="critical">
+                Critical (&lt;65%) <span class="chip-badge" id="countCrit">0</span>
+              </button>
+              <button type="button" class="chip-btn" data-filter="warning">
+                Borderline (65–75%) <span class="chip-badge" id="countWarn">0</span>
+              </button>
+              <button type="button" class="chip-btn" data-filter="safe">
+                Safe (≥75%) <span class="chip-badge" id="countSafe">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Subject Cards Feed -->
+          <ul class="subject-list" id="subjectList" aria-live="polite">
+            <!-- Rendered dynamically -->
+          </ul>
+
+          <div class="empty-state" id="emptySearchState" style="display:none;">
+            <h3>No subjects match your filter</h3>
+            <p>Try searching for a different keyword or select "All" status.</p>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       4. CLIENT-SIDE LOGIC & MOTION CONTROLLER
+       ======================================================================== -->
+  <script>
+    // ── Threshold Constants ──────────────────────────────────────────────────
+    const SAFE_THRESHOLD = 75.0;
+    const WARNING_THRESHOLD = 65.0;
+    const LOCAL_STORAGE_KEY = 'vignan_attendance_snapshot_v1';
+    const THEME_STORAGE_KEY = 'vignan_theme_preference';
+
+    // ── Global State ────────────────────────────────────────────────────────
+    let currentAttendanceData = null;
+    let activeFilter = 'all';
+    let currentSort = 'lowest';
+    let simulationOffsets = {}; // subjectIndex -> offset classes
+
+    // ── Initialization ───────────────────────────────────────────────────────
+    document.addEventListener("DOMContentLoaded", () => {
+      initTheme();
+      initServiceWorker();
+      checkSavedSnapshot();
+      setupEventListeners();
+    });
+
+    // ── Theme Management ─────────────────────────────────────────────────────
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+      setTheme(theme, false);
+
+      // Listen for system changes if no explicit preference saved
+      if (!savedTheme && window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+          if (!localStorage.getItem(THEME_STORAGE_KEY)) {
+            setTheme(e.matches ? 'dark' : 'light', true);
+          }
+        });
+      }
+    }
+
+    function setTheme(theme, persist = true) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const sun = document.getElementById('themeIconSun');
+      const moon = document.getElementById('themeIconMoon');
+      if (theme === 'dark') {
+        sun.style.display = 'block';
+        moon.style.display = 'none';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#080C14');
+      } else {
+        sun.style.display = 'none';
+        moon.style.display = 'block';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F8FAFC');
+      }
+      if (persist) {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+      }
+    }
+
+    // ── PWA Service Worker ───────────────────────────────────────────────────
+    function initServiceWorker() {
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+    }
+
+    // ── Local Snapshot Storage ───────────────────────────────────────────────
+    function checkSavedSnapshot() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const snapshot = JSON.parse(raw);
+        if (snapshot && snapshot.data && snapshot.data.subjects) {
+          // Pre-populate student ID
+          if (snapshot.studentId) {
+            document.getElementById('studentId').value = snapshot.studentId;
+            document.getElementById('rememberMe').checked = true;
+          }
+          // Render cached snapshot directly
+          showDashboard(snapshot.data, true, snapshot.timestamp);
+        }
+      } catch (e) {}
+    }
+
+    // ── Event Listeners ──────────────────────────────────────────────────────
+    function setupEventListeners() {
+      // Theme Toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        setTheme(current === 'dark' ? 'light' : 'dark', true);
+      });
+
+      // Password Toggle
+      const pwdInp = document.getElementById('password');
+      const toggleBtn = document.getElementById('togglePwdBtn');
+      const eyeShow = document.getElementById('eyeShowIcon');
+      const eyeHide = document.getElementById('eyeHideIcon');
+      toggleBtn.addEventListener('click', () => {
+        const isPwd = pwdInp.type === 'password';
+        pwdInp.type = isPwd ? 'text' : 'password';
+        eyeShow.style.display = isPwd ? 'none' : 'block';
+        eyeHide.style.display = isPwd ? 'block' : 'none';
+      });
+
+      // Form Submission
+      document.getElementById('attendanceForm').addEventListener('submit', handleLogin);
+
+      // Logout / Switch
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        showLoginView();
+      });
+
+      document.getElementById('brandResetBtn').addEventListener('click', (e) => {
+        e.preventDefault();
+        showLoginView();
+      });
+
+      // Snapshot Actions
+      document.getElementById('syncNowBtn').addEventListener('click', () => {
+        showLoginView();
+        document.getElementById('password').focus();
+      });
+
+      document.getElementById('clearDataBtn').addEventListener('click', () => {
+        localStorage.removeItem(LOCAL_STORAGE_KEY);
+        document.getElementById('rememberMe').checked = false;
+        document.getElementById('password').value = '';
+        showLoginView();
+      });
+
+      // Search & Sort Toolbar
+      document.getElementById('subjectSearchInput').addEventListener('input', () => {
+        renderSubjectList();
+      });
+
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        currentSort = e.target.value;
+        renderSubjectList();
+      });
+
+      // Filter Chips
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeFilter = btn.getAttribute('data-filter');
+          renderSubjectList();
+        });
+      });
+    }
+
+    // ── Login Handler ────────────────────────────────────────────────────────
+    async function handleLogin(e) {
+      e.preventDefault();
+      const studentId = document.getElementById('studentId').value.trim().toUpperCase();
+      const password = document.getElementById('password').value;
+      const remember = document.getElementById('rememberMe').checked;
+      const errorBanner = document.getElementById('errorBanner');
+      const loginCard = document.getElementById('loginCard');
+
+      if (!studentId || !password) {
+        showError("Please enter both your Student ID and Password.");
+        return;
+      }
+
+      hideError();
+      setLoading(true);
+
+      try {
+        const res = await fetch('/api/attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentId, password })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          setLoading(false);
+          showError(data.error || "Login failed. Please check your credentials.");
+          loginCard.classList.remove('shake');
+          void loginCard.offsetWidth; // trigger reflow
+          loginCard.classList.add('shake');
+          return;
+        }
+
+        // Save snapshot if opted in
+        if (remember) {
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+              studentId,
+              data,
+              timestamp: Date.now()
+            }));
+          } catch (_) {}
+        } else {
+          localStorage.removeItem(LOCAL_STORAGE_KEY);
+        }
+
+        // Transition smoothly to dashboard
+        showDashboard(data, false);
+      } catch (err) {
+        setLoading(false);
+        showError("Unable to reach server. Please check your connection.");
+        loginCard.classList.remove('shake');
+        void loginCard.offsetWidth;
+        loginCard.classList.add('shake');
+      }
+    }
+
+    function setLoading(isLoading) {
+      const btn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('btnText');
+      const btnArrow = document.getElementById('btnArrow');
+      const skeleton = document.getElementById('skeletonView');
+      const loginView = document.getElementById('loginView');
+
+      if (isLoading) {
+        btn.disabled = true;
+        btnText.textContent = "Connecting to portal…";
+        btnArrow.style.display = 'none';
+        skeleton.classList.add('active');
+        loginView.style.display = 'none';
+      } else {
+        btn.disabled = false;
+        btnText.textContent = "Check Attendance";
+        btnArrow.style.display = 'inline-block';
+        skeleton.classList.remove('active');
+        loginView.style.display = 'block';
+      }
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('errorBanner');
+      document.getElementById('errorMessage').textContent = msg;
+      banner.classList.add('show');
+    }
+
+    function hideError() {
+      document.getElementById('errorBanner').classList.remove('show');
+    }
+
+    // ── View Transitions ─────────────────────────────────────────────────────
+    function showDashboard(data, isCached = false, timestamp = null) {
+      currentAttendanceData = data;
+      simulationOffsets = {};
+
+      const loginView = document.getElementById('loginView');
+      const skeletonView = document.getElementById('skeletonView');
+      const dashboardView = document.getElementById('dashboardView');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      skeletonView.classList.remove('active');
+      loginView.classList.remove('active');
+      loginView.style.display = 'none';
+
+      dashboardView.style.display = 'block';
+      void dashboardView.offsetWidth;
+      dashboardView.classList.add('active');
+      logoutBtn.style.display = 'inline-flex';
+
+      // Snapshot banner handling
+      const snapBanner = document.getElementById('snapshotBanner');
+      if (isCached && timestamp) {
+        snapBanner.style.display = 'flex';
+        document.getElementById('snapshotTimeText').textContent =
+          `Viewing saved snapshot (${getTimeElapsed(timestamp)})`;
+      } else {
+        snapBanner.style.display = 'none';
+      }
+
+      // Populate student greeting
+      renderStudentHeader(data.studentName);
+
+      // Populate Overall Gauge
+      renderOverallMeter(data.overall);
+
+      // Populate Subject list
+      renderSubjectList();
+    }
+
+    function showLoginView() {
+      const loginView = document.getElementById('loginView');
+      const skeletonView = document.getElementById('skeletonView');
+      const dashboardView = document.getElementById('dashboardView');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      dashboardView.classList.remove('active');
+      dashboardView.style.display = 'none';
+      skeletonView.classList.remove('active');
+
+      loginView.style.display = 'block';
+      void loginView.offsetWidth;
+      loginView.classList.add('active');
+      logoutBtn.style.display = 'none';
+      setLoading(false);
+    }
+
+    // ── Greeting & Headers ───────────────────────────────────────────────────
+    function renderStudentHeader(fullName) {
+      const greetingEl = document.getElementById('greetingLine');
+      const nameEl = document.getElementById('studentNameDisplay');
+
+      const hour = new Date().getHours();
+      let greeting = "Good morning";
+      if (hour >= 12 && hour < 17) greeting = "Good afternoon";
+      else if (hour >= 17) greeting = "Good evening";
+
+      greetingEl.textContent = greeting;
+
+      if (fullName) {
+        // Format first name nicely
+        const clean = fullName.replace(/^Hi\.\.\.\s*/i, '').trim();
+        const parts = clean.split(/\s+/);
+        const firstName = parts[parts.length - 1] || parts[0];
+        nameEl.textContent = capitalize(firstName);
+        nameEl.title = clean;
+      } else {
+        nameEl.textContent = "Student";
+      }
+    }
+
+    function capitalize(s) {
+      if (!s) return '';
+      return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    }
+
+    function getTimeElapsed(timestamp) {
+      const elapsedSec = Math.floor((Date.now() - timestamp) / 1000);
+      if (elapsedSec < 60) return "just now";
+      const min = Math.floor(elapsedSec / 60);
+      if (min < 60) return `${min}m ago`;
+      const hrs = Math.floor(min / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    }
+
+    // ── Overall Meter & Radial Gauge ─────────────────────────────────────────
+    function renderOverallMeter(overall) {
+      const pctDisplay = document.getElementById('overallPctDisplay');
+      const meterCircle = document.getElementById('meterProgress');
+      const bufferBox = document.getElementById('overallBufferBox');
+      const bufferText = document.getElementById('overallBufferText');
+      const totalAttEl = document.getElementById('totalAttendedDisplay');
+      const totalHeldEl = document.getElementById('totalHeldDisplay');
+
+      const pct = overall.percentage;
+      const attended = overall.attended;
+      const total = overall.total;
+
+      totalAttEl.textContent = attended;
+      totalHeldEl.textContent = total;
+
+      // Animate percentage count up
+      animateNumber(pctDisplay, 0, pct, 850, '%');
+
+      // Animate SVG circle stroke-dashoffset (circ = 2 * PI * 80 ≈ 502.65)
+      const circumference = 502.65;
+      const offset = circumference - (pct / 100) * circumference;
+      meterCircle.style.strokeDashoffset = Math.max(0, offset);
+
+      // Color tier & buffer logic
+      bufferBox.className = 'status-buffer-box';
+      if (pct >= SAFE_THRESHOLD) {
+        meterCircle.style.stroke = 'var(--status-safe)';
+        bufferBox.classList.add('status-safe-card');
+        const canSkip = total > 0 ? Math.floor(attended / (SAFE_THRESHOLD / 100) - total) : 0;
+        bufferText.textContent = canSkip > 0
+          ? `You can skip ${canSkip} class${canSkip !== 1 ? 'es' : ''} safely`
+          : `At safe threshold (${pct.toFixed(1)}%)`;
+      } else if (pct >= WARNING_THRESHOLD) {
+        meterCircle.style.stroke = 'var(--status-warn)';
+        bufferBox.classList.add('status-warn-card');
+        const need = Math.ceil(((SAFE_THRESHOLD / 100) * total - attended) / (1 - (SAFE_THRESHOLD / 100)));
+        bufferText.textContent = `Attend ${need} more class${need !== 1 ? 'es' : ''} to reach 75%`;
+      } else {
+        meterCircle.style.stroke = 'var(--status-crit)';
+        bufferBox.classList.add('status-crit-card');
+        const need = Math.ceil(((SAFE_THRESHOLD / 100) * total - attended) / (1 - (SAFE_THRESHOLD / 100)));
+        bufferText.textContent = `Critical: Attend ${need} class${need !== 1 ? 'es' : ''} to reach 75%`;
+      }
+    }
+
+    function animateNumber(element, start, end, duration, suffix = '') {
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) {
+        element.textContent = end.toFixed(1) + suffix;
+        return;
+      }
+      const startTime = performance.now();
+      function update(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Snappy cubic ease-out
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const current = start + (end - start) * ease;
+        element.textContent = current.toFixed(1) + suffix;
+        if (progress < 1) requestAnimationFrame(update);
+        else element.textContent = end.toFixed(1) + suffix;
+      }
+      requestAnimationFrame(update);
+    }
+
+    // ── Subject List Rendering & What-If Planner ──────────────────────────────
+    function renderSubjectList() {
+      if (!currentAttendanceData || !currentAttendanceData.subjects) return;
+
+      const listEl = document.getElementById('subjectList');
+      const emptyEl = document.getElementById('emptySearchState');
+      const searchVal = document.getElementById('subjectSearchInput').value.trim().toLowerCase();
+
+      // Counts for badges
+      let countAll = 0, countCrit = 0, countWarn = 0, countSafe = 0;
+
+      let subjectsWithIndex = currentAttendanceData.subjects.map((s, idx) => {
+        countAll++;
+        if (s.total === 0 || s.percentage >= SAFE_THRESHOLD) countSafe++;
+        else if (s.percentage >= WARNING_THRESHOLD) countWarn++;
+        else countCrit++;
+        return { ...s, originalIndex: idx };
+      });
+
+      document.getElementById('countAll').textContent = countAll;
+      document.getElementById('countCrit').textContent = countCrit;
+      document.getElementById('countWarn').textContent = countWarn;
+      document.getElementById('countSafe').textContent = countSafe;
+
+      // Filter by search query
+      if (searchVal) {
+        subjectsWithIndex = subjectsWithIndex.filter(s =>
+          s.name.toLowerCase().includes(searchVal)
+        );
+      }
+
+      // Filter by chip status
+      if (activeFilter === 'critical') {
+        subjectsWithIndex = subjectsWithIndex.filter(s => s.total > 0 && s.percentage < WARNING_THRESHOLD);
+      } else if (activeFilter === 'warning') {
+        subjectsWithIndex = subjectsWithIndex.filter(s => s.total > 0 && s.percentage >= WARNING_THRESHOLD && s.percentage < SAFE_THRESHOLD);
+      } else if (activeFilter === 'safe') {
+        subjectsWithIndex = subjectsWithIndex.filter(s => s.total === 0 || s.percentage >= SAFE_THRESHOLD);
+      }
+
+      // Sort
+      subjectsWithIndex.sort((a, b) => {
+        if (currentSort === 'lowest') return a.percentage - b.percentage;
+        if (currentSort === 'highest') return b.percentage - a.percentage;
+        if (currentSort === 'name') return a.name.localeCompare(b.name);
+        if (currentSort === 'classes') return b.total - a.total;
+        return 0;
+      });
+
+      if (subjectsWithIndex.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+
+      listEl.innerHTML = subjectsWithIndex.map(s => {
+        const idx = s.originalIndex;
+        const simOffset = simulationOffsets[idx] || 0;
+        
+        // Simulated numbers
+        const simAttended = Math.max(0, s.attended + Math.max(0, simOffset));
+        const simHeld = Math.max(0, s.total + Math.abs(simOffset));
+        const simPct = simHeld > 0 ? (simAttended / simHeld) * 100 : s.percentage;
+
+        const isSafe = s.total === 0 || s.percentage >= SAFE_THRESHOLD;
+        const isWarn = s.percentage >= WARNING_THRESHOLD && s.percentage < SAFE_THRESHOLD;
+        
+        const statusColorClass = isSafe ? 'text-safe' : (isWarn ? 'text-warn' : 'text-crit');
+        const statusBgClass = isSafe ? 'bg-safe' : (isWarn ? 'bg-warn' : 'bg-crit');
+
+        // Human copy calculation
+        let tipText = "";
+        if (s.total > 0) {
+          if (s.percentage >= SAFE_THRESHOLD) {
+            const skip = Math.floor(s.attended / (SAFE_THRESHOLD / 100) - s.total);
+            tipText = skip > 0
+              ? `<span class="text-safe">Can skip ${skip} class${skip !== 1 ? 'es' : ''}</span>`
+              : `<span class="text-safe">On track (≥75%)</span>`;
+          } else {
+            const need = Math.ceil(((SAFE_THRESHOLD / 100) * s.total - s.attended) / (1 - (SAFE_THRESHOLD / 100)));
+            tipText = `<span class="${isWarn ? 'text-warn' : 'text-crit'}">Must attend ${need} more class${need !== 1 ? 'es' : ''}</span>`;
+          }
+        } else {
+          tipText = `<span style="color:var(--text-muted)">No classes conducted yet</span>`;
+        }
+
+        return `
+          <li class="subject-card" id="subjCard_${idx}">
+            <button type="button" class="subject-header-btn" onclick="toggleSubjectAccordion(${idx})" aria-expanded="false" aria-controls="panel_${idx}">
+              <div class="subject-top-row">
+                <div>
+                  <div class="subject-title">${escapeHtml(s.name)}</div>
+                  <div class="subject-meta-tag">
+                    <span>${s.attended} attended</span>
+                    <span>•</span>
+                    <span>${s.total} held</span>
+                  </div>
+                </div>
+                <div class="subject-score-badge">
+                  <div class="subject-score-pct tabular-nums ${statusColorClass}">
+                    ${s.total > 0 ? s.percentage.toFixed(1) + '%' : '—'}
+                  </div>
+                  <div class="subject-score-ratio tabular-nums">75% Target</div>
+                </div>
+              </div>
+
+              <!-- Progress bar with 75% threshold marker -->
+              <div class="progress-track">
+                <div class="progress-threshold-mark" title="Mandatory 75% line"></div>
+                <div class="progress-fill ${statusBgClass}" style="width: ${Math.min(100, Math.max(0, s.percentage))}%"></div>
+              </div>
+
+              <div class="subject-footer-row">
+                <div class="action-tip">${tipText}</div>
+                <svg class="chevron-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+            </button>
+
+            <!-- Expanded What-If Simulator Panel -->
+            <div class="whatif-panel" id="panel_${idx}" role="region" aria-label="What-if simulator for ${escapeHtml(s.name)}">
+              <div class="whatif-header">
+                <div class="whatif-title">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="16" x2="12" y2="12"/>
+                    <line x1="12" y1="8" x2="12.01" y2="8"/>
+                  </svg>
+                  What-If Attendance Simulator
+                </div>
+                <div class="whatif-projected-box ${getSimBadgeClass(simPct)}" id="simBadge_${idx}">
+                  <span id="simPctLabel_${idx}">${simPct.toFixed(1)}%</span>
+                  <span style="font-weight:500; font-size:0.75rem;">projected</span>
+                </div>
+              </div>
+
+              <div class="whatif-controls">
+                <div class="stepper-row">
+                  <span class="stepper-label">Simulate upcoming classes:</span>
+                  <div class="stepper-buttons">
+                    <button type="button" class="step-btn" onclick="adjustSimulator(${idx}, -1)" aria-label="Miss a class">−</button>
+                    <span class="step-val tabular-nums" id="simVal_${idx}">${simOffset >= 0 ? '+' + simOffset : simOffset}</span>
+                    <button type="button" class="step-btn" onclick="adjustSimulator(${idx}, 1)" aria-label="Attend a class">+</button>
+                  </div>
+                </div>
+
+                <div class="slider-row">
+                  <input type="range" class="range-slider" min="-5" max="15" value="${simOffset}" id="simSlider_${idx}"
+                         oninput="handleSliderChange(${idx}, this.value)" aria-label="Simulator class offset">
+                </div>
+
+                <div class="preset-pills">
+                  <button type="button" class="preset-btn" onclick="applyPreset(${idx}, 1)">+1 Class</button>
+                  <button type="button" class="preset-btn" onclick="applyPreset(${idx}, 3)">+3 Classes</button>
+                  <button type="button" class="preset-btn" onclick="applyPreset(${idx}, -1)">Miss 1 Class</button>
+                  <button type="button" class="preset-btn" onclick="applyPreset(${idx}, 0)">Reset</button>
+                </div>
+
+                <div class="whatif-outcome-note" id="simNote_${idx}">
+                  ${getSimulationOutcomeText(s, simOffset)}
+                </div>
+              </div>
+            </div>
+
+          </li>
+        `;
+      }).join('');
+    }
+
+    function toggleSubjectAccordion(idx) {
+      const card = document.getElementById(`subjCard_${idx}`);
+      const btn = card.querySelector('.subject-header-btn');
+      const isExpanded = card.classList.contains('expanded');
+      
+      card.classList.toggle('expanded');
+      btn.setAttribute('aria-expanded', !isExpanded);
+    }
+
+    // ── What-If Mathematics & Simulation Controls ────────────────────────────
+    function adjustSimulator(idx, delta) {
+      const current = simulationOffsets[idx] || 0;
+      const next = Math.max(-5, Math.min(15, current + delta));
+      updateSimulatorState(idx, next);
+    }
+
+    function handleSliderChange(idx, val) {
+      updateSimulatorState(idx, parseInt(val, 10));
+    }
+
+    function applyPreset(idx, val) {
+      updateSimulatorState(idx, val);
+    }
+
+    function updateSimulatorState(idx, val) {
+      simulationOffsets[idx] = val;
+      const s = currentAttendanceData.subjects[idx];
+
+      // If positive: student attends next N classes
+      // If negative: student misses next |N| classes
+      let simAttended, simHeld;
+      if (val >= 0) {
+        simAttended = s.attended + val;
+        simHeld = s.total + val;
+      } else {
+        simAttended = s.attended;
+        simHeld = s.total + Math.abs(val);
+      }
+
+      const simPct = simHeld > 0 ? (simAttended / simHeld) * 100 : s.percentage;
+
+      // Update UI elements in place
+      const badge = document.getElementById(`simBadge_${idx}`);
+      const pctLabel = document.getElementById(`simPctLabel_${idx}`);
+      const valLabel = document.getElementById(`simVal_${idx}`);
+      const slider = document.getElementById(`simSlider_${idx}`);
+      const note = document.getElementById(`simNote_${idx}`);
+
+      if (badge && pctLabel && valLabel && slider && note) {
+        badge.className = `whatif-projected-box ${getSimBadgeClass(simPct)}`;
+        pctLabel.textContent = simPct.toFixed(1) + '%';
+        valLabel.textContent = val >= 0 ? '+' + val : val;
+        slider.value = val;
+        note.innerHTML = getSimulationOutcomeText(s, val);
+      }
+    }
+
+    function getSimBadgeClass(pct) {
+      if (pct >= SAFE_THRESHOLD) return 'status-safe-card';
+      if (pct >= WARNING_THRESHOLD) return 'status-warn-card';
+      return 'status-crit-card';
+    }
+
+    function getSimulationOutcomeText(s, offset) {
+      let simAttended = offset >= 0 ? s.attended + offset : s.attended;
+      let simHeld = offset >= 0 ? s.total + offset : s.total + Math.abs(offset);
+      let pct = simHeld > 0 ? (simAttended / simHeld) * 100 : s.percentage;
+
+      if (offset === 0) {
+        return `Current standing: ${s.attended} attended out of ${s.total} held (${s.percentage.toFixed(1)}%).`;
+      } else if (offset > 0) {
+        if (pct >= SAFE_THRESHOLD) {
+          return `Attending next ${offset} class${offset > 1 ? 'es' : ''} moves you to <strong class="text-safe">${pct.toFixed(1)}% (Safe)</strong>.`;
+        } else {
+          const need = Math.ceil(((SAFE_THRESHOLD / 100) * simHeld - simAttended) / (1 - (SAFE_THRESHOLD / 100)));
+          return `Attending next ${offset} brings you to ${pct.toFixed(1)}%. You would still need ${need} more to hit 75%.`;
+        }
+      } else {
+        const missed = Math.abs(offset);
+        if (pct >= SAFE_THRESHOLD) {
+          return `Missing next ${missed} class${missed > 1 ? 'es' : ''} drops you to <strong class="text-safe">${pct.toFixed(1)}%</strong>, but you remain safe.`;
+        } else {
+          return `Missing next ${missed} class${missed > 1 ? 'es' : ''} drops you below threshold to <strong class="text-crit">${pct.toFixed(1)}% (Danger)</strong>.`;
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
