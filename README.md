@@ -1,24 +1,23 @@
 # Attendance Tracker — Vignan IT
 
-A product-grade student attendance application and what-if class simulator for students of Vignan Institute of Technology & Science ([webprosindia.com/vignanit](https://webprosindia.com/vignanit/)).
+A student attendance application, 8-period live daily tracker, and what-if class planner for students of Vignan Institute of Technology & Science ([webprosindia.com/vignanit](https://webprosindia.com/vignanit/)).
 
-## How it works (5 lines)
+**Created by Sakkuru Bhomic**
 
-1. Student enters their Student ID and portal password on the site over direct HTTPS.
-2. The serverless backend (`api/attendance.js`) logs in using the portal's native AES-128-CBC encryption.
-3. It fetches attendance data from the internal `ShowAttendance` AJAX endpoint and parses the table with Cheerio.
-4. The backend immediately logs out of the session and returns clean JSON to the client.
-5. The frontend renders an animated radial meter, status chips, and an interactive **What-If Class Simulator**.
+## How it works
+
+1. Student enters only their **Roll Number** (e.g. `26L31A05DJ`) — no password entry needed on the client.
+2. The backend (`api/attendance.js`) maintains a shared, persistent portal session with automatic expiry recovery and short-lived per-roll caching.
+3. It fetches both subject-wise performance (`ShowPerformance`) and 8-period day-wise attendance (`StudentDaywiseAttendance`) in parallel.
+4. The frontend displays overall percentage, skip budget (`days + periods` on an **8-class day**), live `P1`–`P8` today status, an interactive 8-period End-of-Day Planner, and subject-wise What-If simulation.
 
 ## Key Features
 
-- **Product-Grade Motion**: 60/120 FPS spring transitions, animated radial gauge, skeleton shimmer, and recoil shake on error. Respects `prefers-reduced-motion`.
-- **What-If Class Simulator**: Tap any subject to simulate attending or missing upcoming classes with live projected percentages and exact target requirements.
-- **Detention Threshold Alerts**: Clear status badges for Critical (<65%), Borderline (65–75%), and Safe (≥75%) with calculated buffers ("Can skip 4 classes" / "Must attend 2 more").
-- **Dark-First Dual Theme**: Electric Emerald (`#00F298`) on obsidian with an instant manual switch to crisp slate light mode.
-- **Opt-in "Remember Me"**: Encrypts and caches attendance snapshot locally without ever storing the password. Includes one-tap "Clear My Data".
-- **Zero Ads, Zero Trackers**: Unlike typical student trackers with banner ads, this app runs zero analytics, zero trackers, and 100% private.
-- **Installable PWA**: Includes web app manifest and service worker caching static assets only (API calls are strictly network-only).
+- **Instant Roll-Number Lookup**: Reuses a single server session across student lookups with in-flight request deduplication and 2-minute caching.
+- **8-Period Live Daily Attendance (`P1`–`P8`)**: Shows Present (`P`), Absent (`A`), and Unmarked (`—`) slots separately for all 8 periods, plus a full Daywise Register tab.
+- **8-Class End-of-Day Planner & Today Bunk Simulator**: Toggle periods `1`–`8` today, mark Leave/Holiday dates on the calendar, or click/swipe days in the End-of-Day projection list (8 classes per working day).
+- **Subject Breakdown & What-If Simulator**: Filter (`Critical <65%`, `Borderline 65–75%`, `Safe ≥75%`), search, sort, and simulate upcoming classes per subject.
+- **Dark-First Dual Theme & Installable PWA**: Instant Dark/Light theme switcher and static shell caching (`api/*` responses are strictly network-only).
 
 ## Local Development
 
@@ -26,46 +25,27 @@ A product-grade student attendance application and what-if class simulator for s
 # 1. Install dependencies
 npm install
 
-# 2. Add test credentials
+# 2. Configure environment variables
 cp .env.example .env.local
-# Edit .env.local and fill TEST_STUDENT_ID and TEST_PASSWORD
+# Fill WEBPROS_EMP_ID and WEBPROS_EMP_PASSWORD in .env.local (git-ignored)
 
 # 3. Start the dev server
 npm run dev          # → http://localhost:8080
 
-# 4. Run the API test (in another terminal)
+# 4. Run the API integration test (in another terminal)
 npm run test:api
 
-# 5. Capture all automated screenshots (optional)
+# 5. Capture UI verification screenshots (optional)
 node scripts/capture-all-screenshots.mjs
 ```
 
 ## Deploy to Vercel
 
+Set `WEBPROS_EMP_ID` and `WEBPROS_EMP_PASSWORD` in your Vercel project environment variables, then deploy:
+
 ```bash
-npx vercel          # first deploy — follow prompts
+npx vercel          # first deploy
 npx vercel --prod   # promote to production
 ```
 
 The serverless function region is pinned to Mumbai (`bom1`) in `vercel.json`.
-
-## Documentation & Assets
-
-- [`DESIGN.md`](./DESIGN.md) — Visual identity, motion design system, typography, and component specifications.
-- [`screenshots/`](./screenshots/) — Visual proof across mobile (390px), tablet (768px), and desktop (1440px) in dark & light themes.
-
-## Troubleshooting
-
-| Problem | File to check |
-|---|---|
-| Login stops working | `api/attendance.js` → `fetchAttendance()` — check `txtId2`/`txtPwd2` field names |
-| Attendance table not parsing | `api/attendance.js` → `parseAttendanceHtml()` — all Cheerio selectors are isolated here |
-| Portal AJAX URL changed | `api/attendance.js` → `AJAX_URL` constant |
-| AES key updated by portal | `api/attendance.js` → `AES_KEY` constant |
-
-## Security & Privacy Rules
-
-- Credentials travel only in the POST body over HTTPS; never in URLs, logs, or storage.
-- Passwords are held in memory for a single request only and are immediately discarded.
-- Portal sessions are logged out at the end of each request.
-- In-memory rate limiting per IP and Student ID guards against brute-force attacks.

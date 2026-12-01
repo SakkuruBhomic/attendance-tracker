@@ -1,7 +1,7 @@
 // Service Worker for Vignan IT Attendance Tracker
-// STRICT SECURITY RULE: Caches static shell assets ONLY. Never caches /api/* or user credentials.
+// Caches static shell assets ONLY. Never caches /api/* requests.
 
-const CACHE_NAME = "att-tracker-shell-v1";
+const CACHE_NAME = "att-tracker-shell-v3";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -37,9 +37,30 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Only handle GET requests for shell assets
   if (event.request.method !== "GET") return;
 
+  // Network-first for HTML/navigation so deployments always show fresh UI
+  const isHtmlNav =
+    event.request.mode === "navigate" ||
+    url.pathname === "/" ||
+    url.pathname.endsWith(".html");
+
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(event.request)
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static assets (manifest, icons)
   event.respondWith(
     caches.match(event.request).then(cached => {
       const fetchPromise = fetch(event.request).then(networkResponse => {

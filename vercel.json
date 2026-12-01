@@ -1,12 +1,15 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
   "functions": {
     "api/attendance.js": {
-      "runtime": "nodejs20.x",
-      "regions": ["bom1"],
       "maxDuration": 30
     }
   },
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/public/index.html" }
+    {
+      "source": "/((?!api/|manifest\\.json|sw\\.js|icons/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
   ]
 }

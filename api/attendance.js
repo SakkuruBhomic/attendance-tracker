@@ -1,28 +1,37 @@
-// api/attendance.js — Vercel serverless function (Node.js)
-// Logs in to webprosindia.com/vignanit/ as a student, fetches attendance, returns JSON.
-// All parsing lives in parseAttendanceHtml() at the bottom — fix selectors there if the portal changes.
+// api/attendance.js — Vercel serverless function & local API handler
+// Looks up student attendance by roll number using a persistent server-side portal session.
 
 import crypto from "node:crypto";
 import { load } from "cheerio";
 
-// ── constants ────────────────────────────────────────────────────────────────
+// ── Portal Endpoints & Constants ─────────────────────────────────────────────
 const BASE = "https://webprosindia.com/vignanit";
 const LOGIN_URL = `${BASE}/Default.aspx?ReturnUrl=%2fvignanit%2f`;
-const MASTER_URL = `${BASE}/StudentMaster.aspx`;
-const ATTENDANCE_URL = `${BASE}/Academics/StudentAttendance.aspx?scrid=3&showtype=SA`;
-const AJAX_URL = `${BASE}/ajax/StudentAttendance,App_Web_studentattendance.aspx.a2a1b31c.ashx?_method=ShowAttendance&_session=r`;
-const LOGOUT_URL = MASTER_URL;
+const MAIN_URL = `${BASE}/main.aspx`;
+const PERFORMANCE_AJAX = `${BASE}/ajax/Academics_performance_present,App_Web_performance_present.aspx.a2a1b31c.ashx?_method=ShowPerformance&_session=no`;
+const DAYWISE_AJAX = `${BASE}/ajax/Academics_rptstudentdayattendance,App_Web_rptstudentdayattendance.aspx.a2a1b31c.ashx?_method=StudentDaywiseAttendance&_session=no`;
 
-// AES-128-CBC key & IV the portal uses to encrypt the password before POST
-const AES_KEY = "8701661282118308"; // 16 bytes UTF-8
+// Portal AES-128-CBC parameter encryption key & IV
+const AES_KEY = "8701661282118308";
 const TIMEOUT_MS = 25_000;
 
-// ── in-memory rate limiting (best-effort, resets on cold start) ──────────────
-const ipHits = new Map();   // ip → { count, resetAt }
-const idHits = new Map();   // studentId → { count, resetAt }
+// ── Persistent Session & Lookup Cache (reused across requests) ───────────────
+const SESSION_MAX_AGE_MS = 25 * 60 * 1000; // proactive refresh window (25 min)
+const CACHE_TTL_MS = 2 * 60 * 1000;        // 2-minute roll-number response cache
+
+let sessionCookies = "";
+let sessionCreatedAt = 0;
+let loginPromise = null;
+
+const rollCache = new Map();      // rollNo -> { data, cachedAt }
+const inflightLookups = new Map(); // rollNo -> Promise
+
+// ── In-memory Rate Limiting ──────────────────────────────────────────────────
+const ipHits = new Map();   // ip -> { count, resetAt }
+const rollHits = new Map(); // rollNo -> { count, resetAt }
 const WINDOW_MS = 60_000;
-const IP_LIMIT = 10;
-const ID_LIMIT = 5;
+const IP_LIMIT = 30;
+const ROLL_LIMIT = 15;
 
 function rateCheck(map, key, limit) {
   const now = Date.now();
@@ -33,17 +42,14 @@ function rateCheck(map, key, limit) {
   return rec.count > limit;
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// ── Crypto & HTTP Helpers ────────────────────────────────────────────────────
 
-/** AES-128-CBC encrypt with PKCS7 — mirrors the portal's client-side JS */
 function encryptPassword(plaintext) {
   const key = Buffer.from(AES_KEY, "utf8");
-  const iv  = Buffer.from(AES_KEY, "utf8");
-  const cipher = crypto.createCipheriv("aes-128-cbc", key, iv);
+  const cipher = crypto.createCipheriv("aes-128-cbc", key, key);
   return cipher.update(plaintext, "utf8", "base64") + cipher.final("base64");
 }
 
-/** Merge Set-Cookie header values into a cookie jar string */
 function mergeCookies(existing, setCookieHeaders) {
   const jar = new Map();
   for (const p of (existing || "").split(";").map(s => s.trim()).filter(Boolean)) {
@@ -59,18 +65,16 @@ function mergeCookies(existing, setCookieHeaders) {
 }
 
 function getSetCookies(resp) {
-  // fetch API: headers.getSetCookie() is Node 18+; fall back gracefully
   if (typeof resp.headers.getSetCookie === "function") return resp.headers.getSetCookie();
   const raw = resp.headers.get("set-cookie");
   return raw ? raw.split(/,(?=[^ ])/) : [];
 }
 
-/** Fetch a URL with a shared cookie jar; throws on network error or timeout */
 async function portalFetch(url, { method = "GET", body, headers = {}, cookies = "" } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    return await fetch(url, {
       method,
       headers: {
         "User-Agent": "Mozilla/5.0",
@@ -82,201 +86,495 @@ async function portalFetch(url, { method = "GET", body, headers = {}, cookies = 
       redirect: "manual",
       signal: ctrl.signal,
     });
-    return res;
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Extract a hidden-input value by name from raw HTML */
 function extractHidden(html, name) {
   const m = html.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`));
   return m ? m[1] : "";
 }
 
-// ── main portal scraper ───────────────────────────────────────────────────────
+function getPortalCredentials() {
+  const empId = (process.env.WEBPROS_EMP_ID || "").trim();
+  const empPwd = process.env.WEBPROS_EMP_PASSWORD || "";
+  if (!empId || !empPwd) {
+    throw { status: 503, message: "Attendance lookup service is temporarily unavailable." };
+  }
+  return { empId, empPwd };
+}
 
-async function fetchAttendance(studentId, password) {
+// ── Shared Persistent Session Manager ────────────────────────────────────────
+
+async function performPortalLogin() {
+  const { empId, empPwd } = getPortalCredentials();
   let cookies = "";
 
-  // ── 1. GET login page → capture VIEWSTATE etc. ──────────────────────────
   const loginPageRes = await portalFetch(LOGIN_URL);
-  if (!loginPageRes.ok && loginPageRes.status !== 302)
-    throw { status: 502, message: "Could not load the college portal." };
+  if (!loginPageRes.ok && loginPageRes.status !== 302) {
+    throw { status: 502, message: "Could not reach the college portal." };
+  }
   cookies = mergeCookies(cookies, getSetCookies(loginPageRes));
   const loginHtml = await loginPageRes.text();
 
-  const viewstate          = extractHidden(loginHtml, "__VIEWSTATE");
-  const viewstategen       = extractHidden(loginHtml, "__VIEWSTATEGENERATOR");
-  const eventvalidation    = extractHidden(loginHtml, "__EVENTVALIDATION");
-  if (!viewstate)
-    throw { status: 502, message: "Portal login page did not load correctly." };
+  const viewstate = extractHidden(loginHtml, "__VIEWSTATE");
+  const viewstategen = extractHidden(loginHtml, "__VIEWSTATEGENERATOR");
+  const eventvalidation = extractHidden(loginHtml, "__EVENTVALIDATION");
+  if (!viewstate) {
+    throw { status: 502, message: "College portal did not respond as expected." };
+  }
 
-  // ── 2. POST login form with AES-encrypted password ───────────────────────
-  const encPwd = encryptPassword(password);
+  const encPwd = encryptPassword(empPwd);
   const params = new URLSearchParams({
-    __VIEWSTATE:          viewstate,
+    __VIEWSTATE: viewstate,
     __VIEWSTATEGENERATOR: viewstategen,
-    __EVENTVALIDATION:    eventvalidation,
-    txtId2:               studentId,  // STUDENT login box (box 2)
-    txtPwd2:              encPwd,
-    hdnpwd2:              encPwd,
-    "imgBtn2.x":          "15",
-    "imgBtn2.y":          "10",
+    __EVENTVALIDATION: eventvalidation,
+    txtId1: empId,
+    txtPwd1: encPwd,
+    hdnpwd1: encPwd,
+    "imgBtn1.x": "15",
+    "imgBtn1.y": "10",
   });
 
   const loginRes = await portalFetch(LOGIN_URL, {
-    method:  "POST",
-    body:    params.toString(),
-    headers: { "Content-Type": "application/x-www-form-urlencoded",
-                Referer: LOGIN_URL },
+    method: "POST",
+    body: params.toString(),
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Referer: LOGIN_URL,
+    },
     cookies,
   });
   cookies = mergeCookies(cookies, getSetCookies(loginRes));
 
-  // Success = 302 to StudentMaster.aspx; anything else means bad credentials
-  if (loginRes.status !== 302 || !(loginRes.headers.get("location") || "").includes("StudentMaster")) {
-    throw { status: 401, message: "Invalid student ID or password." };
+  const location = loginRes.headers.get("location") || "";
+  if (loginRes.status !== 302 || !location.toLowerCase().includes("main.aspx")) {
+    throw { status: 503, message: "Attendance service authentication failed. Please try again later." };
   }
 
-  // ── 3. GET StudentMaster.aspx → extract student name ────────────────────
-  const masterRes = await portalFetch(MASTER_URL, { cookies });
-  cookies = mergeCookies(cookies, getSetCookies(masterRes));
-  const masterHtml = await masterRes.text();
-  // Student name is in <span id="lblUser">Hi... SAKKURU BHOMIC</span>
-  const nameMatch = masterHtml.match(/id="lblUser">([^<]+)</);
-  const rawName = nameMatch ? nameMatch[1].replace(/^Hi\.\.\.\s*/i, "").trim() : "";
-
-  // ── 4. GET attendance page (establishes attendance session context) ───────
-  await portalFetch(ATTENDANCE_URL, { cookies });
-
-  // ── 5. POST to AJAX ShowAttendance — "Till Now" mode (empty dates) ────────
-  // Body format: "key=value\r\nkey=value\r\n..." (portal's custom AJAX protocol)
-  const ajaxBody = `rollNo=${encodeURIComponent(studentId)}\r\nfromDate=\r\ntoDate=\r\nexcludeothersubjects=false`;
-  const ajaxRes = await portalFetch(AJAX_URL, {
-    method:  "POST",
-    body:    ajaxBody,
-    headers: {
-      "Content-Type": "text/plain; charset=UTF-8",
-      "X-Requested-With": "XMLHttpRequest",
-      Referer: ATTENDANCE_URL,
-    },
-    cookies,
-  });
-  const ajaxRaw = await ajaxRes.text();
-
-  // ── 6. POST logout (fire-and-forget; we have the data) ───────────────────
-  try {
-    const masterVs  = extractHidden(masterHtml, "__VIEWSTATE");
-    const masterVsg = extractHidden(masterHtml, "__VIEWSTATEGENERATOR");
-    const masterEv  = extractHidden(masterHtml, "__EVENTVALIDATION");
-    const logoutParams = new URLSearchParams({
-      __VIEWSTATE:          masterVs,
-      __VIEWSTATEGENERATOR: masterVsg,
-      __EVENTVALIDATION:    masterEv,
-      __EVENTTARGET:        "lnkLogOut",
-      __EVENTARGUMENT:      "",
-    });
-    portalFetch(LOGOUT_URL, {
-      method:  "POST",
-      body:    logoutParams.toString(),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      cookies,
-    }).catch(() => {}); // best-effort
-  } catch (_) {}
-
-  // ── 7. Parse the attendance HTML fragment ─────────────────────────────────
-  return parseAttendanceHtml(ajaxRaw, rawName);
+  sessionCookies = cookies;
+  sessionCreatedAt = Date.now();
+  return sessionCookies;
 }
 
-// ── HTML PARSER — fix this function if the portal's markup changes ────────────
-// The AJAX response is a JS string literal starting with ' and ending with '
-// containing escaped HTML (\\' for quotes, etc.)
-function parseAttendanceHtml(raw, studentName) {
-  // Strip the outer JS string wrapper and unescape \\'
-  const html = raw
+async function ensureSession(forceRefresh = false) {
+  const expired = !sessionCookies || (Date.now() - sessionCreatedAt) >= SESSION_MAX_AGE_MS;
+  if (!forceRefresh && !expired) {
+    return sessionCookies;
+  }
+
+  if (!loginPromise) {
+    loginPromise = performPortalLogin().finally(() => {
+      loginPromise = null;
+    });
+  }
+  return loginPromise;
+}
+
+function isSessionExpiredResponse(raw) {
+  if (!raw || typeof raw !== "string") return true;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (
+    trimmed.includes("<!DOCTYPE") ||
+    trimmed.includes("College Automation Package") ||
+    trimmed.includes("txtId1") ||
+    trimmed.includes("Session Expired")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+// ── AJAX HTML Unwrapper & Parsers ────────────────────────────────────────────
+
+function unwrapAjaxHtml(raw) {
+  return String(raw || "")
+    .trim()
     .replace(/^'\s*/, "")
     .replace(/\s*'\s*$/, "")
     .replace(/\\'/g, "'")
-    .replace(/\\r\\n/g, "\n");
+    .replace(/\\"/g, '"')
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n");
+}
+
+function parsePerformanceHtml(raw, rollNo) {
+  const html = unwrapAjaxHtml(raw);
 
   if (!html || html.includes("r.error")) {
     throw { status: 502, message: "Could not retrieve attendance data from the portal." };
   }
+  if (/sorry,\s*database\s*error|invalid\s*roll/i.test(html)) {
+    throw { status: 404, message: `No attendance record found for roll number ${rollNo}.` };
+  }
 
   const $ = load(html);
 
-  // Subject table: class="cellBorder", columns: Sl.No. | Subject | Held | Attend | %
+  // Extract metadata from the top student details table
+  let parsedRoll = rollNo;
+  let studentName = null;
+  let course = null;
+  let semester = null;
+  let branch = null;
+
+  $("table tr").each((_, tr) => {
+    const cells = $(tr).children("td");
+    for (let i = 0; i < cells.length - 1; i++) {
+      const label = $(cells[i]).text().replace(/\s+/g, " ").trim().toLowerCase();
+      const val = $(cells[i + 1]).text().replace(/\s+/g, " ").trim();
+      if (!val) continue;
+      if (label === "rollno:" || label === "roll no:") parsedRoll = val.toUpperCase();
+      else if (label === "name:") studentName = val;
+      else if (label === "course:") course = val;
+      else if (label === "semester:") semester = val;
+      else if (label === "branch:") branch = val;
+    }
+  });
+
+  // Extract subject attendance rows
   const subjects = [];
-  let totalHeld = 0, totalAttended = 0;
+  let tableFound = false;
+  let totalHeldRow = null;
+  let totalAttendedRow = null;
+  let totalPctRow = null;
 
-  $("table.cellBorder tr").each((i, row) => {
+  $("table.cellBorder tr").each((_, row) => {
+    tableFound = true;
     const cells = $(row).find("td");
-    if (cells.length !== 5) return; // skip header rows
-    const slNo = $(cells[0]).text().trim();
-    if (!/^\d+$/.test(slNo)) return; // skip the TOTAL row (colspan=2)
 
-    const name     = $(cells[1]).text().trim();
-    const held     = parseInt($(cells[2]).text().trim(), 10) || 0;
+    if (cells.length === 4 && /total/i.test($(cells[0]).text())) {
+      totalHeldRow = parseInt($(cells[1]).text().trim(), 10);
+      totalAttendedRow = parseInt($(cells[2]).text().trim(), 10);
+      const p = parseFloat($(cells[3]).text().trim());
+      if (!Number.isNaN(p)) totalPctRow = p;
+      return;
+    }
+
+    if (cells.length !== 5) return;
+    const slNo = $(cells[0]).text().trim();
+    if (!/^\d+$/.test(slNo)) return;
+
+    const name = $(cells[1]).text().replace(/\s+/g, " ").trim();
+    const held = parseInt($(cells[2]).text().trim(), 10) || 0;
     const attended = parseInt($(cells[3]).text().trim(), 10) || 0;
-    const pctRaw   = parseFloat($(cells[4]).text().trim()) || 0;
-    const pct      = held > 0 ? parseFloat(((attended / held) * 100).toFixed(2)) : 0;
+    const pct = held > 0 ? parseFloat(((attended / held) * 100).toFixed(2)) : 0;
 
     subjects.push({ name, attended, total: held, percentage: pct });
   });
 
-  // Overall: sum all subjects (or use the TOTAL row if present)
-  // The portal renders a TOTAL row with colspan=2 that we can also read
-  let overallAttended = 0, overallHeld = 0;
-  $("table.cellBorder tr.reportHeading2WithBackground td").each((i, td) => {
-    // TOTAL row: 4 cells (colspan-2 "TOTAL", Held, Attend, %)
-    // We just sum subjects ourselves for reliability
-  });
-  subjects.forEach(s => { overallAttended += s.attended; overallHeld += s.total; });
+  if (!tableFound || (!studentName && subjects.length === 0)) {
+    throw { status: 404, message: `No attendance record found for roll number ${rollNo}.` };
+  }
+
+  let overallAttended = 0;
+  let overallHeld = 0;
+  for (const s of subjects) {
+    overallAttended += s.attended;
+    overallHeld += s.total;
+  }
+
+  if (Number.isInteger(totalHeldRow) && Number.isInteger(totalAttendedRow)) {
+    overallHeld = totalHeldRow;
+    overallAttended = totalAttendedRow;
+  }
+
   const overallPct = overallHeld > 0
-    ? parseFloat(((overallAttended / overallHeld) * 100).toFixed(2)) : 0;
+    ? (typeof totalPctRow === "number" && !Number.isNaN(totalPctRow)
+        ? parseFloat(totalPctRow.toFixed(2))
+        : parseFloat(((overallAttended / overallHeld) * 100).toFixed(2)))
+    : 0;
 
   return {
-    studentName: studentName || null,
-    overall: { attended: overallAttended, total: overallHeld, percentage: overallPct },
+    rollNo: parsedRoll,
+    studentName,
+    course,
+    semester,
+    branch,
+    overall: {
+      attended: overallAttended,
+      total: overallHeld,
+      percentage: overallPct,
+    },
     subjects,
-    fetchedAt: new Date().toISOString(),
   };
 }
 
-// ── Vercel edge-compatible handler ────────────────────────────────────────────
+function getTodayIST() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+  return `${map.day}/${map.month}/${map.year}`;
+}
+
+function normalizePeriodMark(rawText) {
+  const t = (rawText || "").replace(/\s+/g, "").toUpperCase();
+  if (t === "P" || t === "PRESENT") return "P";
+  if (t === "A" || t === "AB" || t === "ABSENT") return "A";
+  return "-";
+}
+
+function parseDaywiseHtml(raw) {
+  const html = unwrapAjaxHtml(raw);
+  const todayIST = getTodayIST();
+
+  const fallback = {
+    semesterStart: null,
+    semesterEnd: null,
+    academicYear: null,
+    reportDate: todayIST,
+    periodsPerDay: 8,
+    detectedPeriodsPerDay: 8,
+    todayDate: todayIST,
+    hasTodayRecord: false,
+    today: null,
+    latestDay: null,
+    recentDays: [],
+  };
+
+  if (!html || html.includes("r.error") || /invalid\s*roll/i.test(html)) {
+    return fallback;
+  }
+
+  const $ = load(html);
+
+  let semesterStart = null;
+  let semesterEnd = null;
+  let academicYear = null;
+  let reportDate = todayIST;
+
+  $("table.reportData2 td").each((_, td) => {
+    const text = $(td).text().replace(/\s+/g, " ").trim();
+    if (/^Semester Starting Date:/i.test(text)) {
+      semesterStart = text.split(":").slice(1).join(":").trim() || null;
+    } else if (/^Semester Ending Date:/i.test(text)) {
+      semesterEnd = text.split(":").slice(1).join(":").trim() || null;
+    } else if (/^Acadamic Year:/i.test(text) || /^Academic Year:/i.test(text)) {
+      academicYear = text.split(":").slice(1).join(":").trim() || null;
+    } else if (/^Report Generated On:/i.test(text)) {
+      reportDate = text.split(":").slice(1).join(":").trim() || todayIST;
+    }
+  });
+
+  // Dynamically identify P1..PN column indices from the header row
+  const headerRow = $("tr.reportHeading2WithBackground").first();
+  let dateCol = 1;
+  let dayCol = 2;
+  const periodCols = [];
+  let presentCol = -1;
+  let absentCol = -1;
+
+  headerRow.find("td").each((idx, td) => {
+    const label = $(td).text().replace(/\s+/g, " ").trim();
+    if (/^date$/i.test(label)) dateCol = idx;
+    else if (/^day$/i.test(label)) dayCol = idx;
+    else if (/^P\d+$/i.test(label)) periodCols.push(idx);
+    else if (/present/i.test(label)) presentCol = idx;
+    else if (/absent/i.test(label)) absentCol = idx;
+  });
+
+  const detectedPeriodsPerDay = periodCols.length || 8;
+  const days = [];
+
+  headerRow.parent().find("tr").each((_, tr) => {
+    const cells = $(tr).children("td");
+    if (cells.length < 5) return;
+    const slText = $(cells[0]).text().trim();
+    if (!/^\d+$/.test(slText)) return;
+
+    const date = $(cells[dateCol]).text().trim();
+    const day = $(cells[dayCol]).text().trim();
+
+    const rawPeriods = periodCols.map(colIdx =>
+      normalizePeriodMark($(cells[colIdx]).text())
+    );
+    // Normalize to 8 slots (P1..P8) so the 8-period UI displays uniformly
+    const periods = Array.from({ length: 8 }, (_, i) => rawPeriods[i] || "-");
+
+    let presentCount = presentCol >= 0 ? parseInt($(cells[presentCol]).text().trim(), 10) : NaN;
+    let absentCount = absentCol >= 0 ? parseInt($(cells[absentCol]).text().trim(), 10) : NaN;
+    if (Number.isNaN(presentCount)) presentCount = periods.filter(p => p === "P").length;
+    if (Number.isNaN(absentCount)) absentCount = periods.filter(p => p === "A").length;
+    const unmarkedCount = periods.filter(p => p === "-").length;
+
+    days.push({
+      slNo: parseInt(slText, 10),
+      date,
+      day,
+      periods,
+      presentCount,
+      absentCount,
+      unmarkedCount,
+    });
+  });
+
+  const todayRow = days.find(d => d.date === todayIST) || null;
+  const latestDay = days.length > 0 ? days[days.length - 1] : null;
+  const recentDays = days.slice().reverse();
+
+  return {
+    semesterStart,
+    semesterEnd,
+    academicYear,
+    reportDate,
+    periodsPerDay: 8,
+    detectedPeriodsPerDay,
+    todayDate: todayIST,
+    hasTodayRecord: Boolean(todayRow),
+    today: todayRow,
+    latestDay,
+    recentDays,
+  };
+}
+
+// ── Roll-Number Fetcher with Session Reuse & Expiry Recovery ─────────────────
+
+async function fetchFromPortalWithSession(rollNo) {
+  let cookies = await ensureSession(false);
+
+  const callBoth = async (cookieJar) => {
+    const commonHeaders = {
+      "Content-Type": "text/plain; charset=UTF-8",
+      "X-Requested-With": "XMLHttpRequest",
+      Referer: MAIN_URL,
+    };
+    const [perfRes, dayRes] = await Promise.all([
+      portalFetch(PERFORMANCE_AJAX, {
+        method: "POST",
+        body: `RollNo=${encodeURIComponent(rollNo)}`,
+        headers: commonHeaders,
+        cookies: cookieJar,
+      }),
+      portalFetch(DAYWISE_AJAX, {
+        method: "POST",
+        body: `rollno=${encodeURIComponent(rollNo)}`,
+        headers: commonHeaders,
+        cookies: cookieJar,
+      }),
+    ]);
+
+    const [perfRaw, dayRaw] = await Promise.all([perfRes.text(), dayRes.text()]);
+    return { perfRes, dayRes, perfRaw, dayRaw };
+  };
+
+  let res = await callBoth(cookies);
+
+  // If the shared portal session expired, transparently re-authenticate once and retry
+  if (
+    res.perfRes.status === 302 ||
+    res.dayRes.status === 302 ||
+    isSessionExpiredResponse(res.perfRaw) ||
+    isSessionExpiredResponse(res.dayRaw)
+  ) {
+    cookies = await ensureSession(true);
+    res = await callBoth(cookies);
+    if (isSessionExpiredResponse(res.perfRaw)) {
+      throw { status: 502, message: "College portal session could not be established. Try again." };
+    }
+  }
+
+  const perfData = parsePerformanceHtml(res.perfRaw, rollNo);
+  const daywise = parseDaywiseHtml(res.dayRaw);
+
+  return {
+    ...perfData,
+    daywise,
+  };
+}
+
+async function lookupAttendance(rawRollNo, forceRefresh = false) {
+  const rollNo = rawRollNo.trim().toUpperCase();
+  const startedAt = Date.now();
+
+  if (!forceRefresh) {
+    const cached = rollCache.get(rollNo);
+    if (cached && (Date.now() - cached.cachedAt) < CACHE_TTL_MS) {
+      return {
+        ...cached.data,
+        cached: true,
+        responseTimeMs: Math.max(1, Date.now() - startedAt),
+      };
+    }
+  }
+
+  let promise = inflightLookups.get(rollNo);
+  if (!promise) {
+    promise = fetchFromPortalWithSession(rollNo)
+      .then((result) => {
+        const payload = {
+          ...result,
+          fetchedAt: new Date().toISOString(),
+        };
+        rollCache.set(rollNo, { data: payload, cachedAt: Date.now() });
+        return payload;
+      })
+      .finally(() => {
+        inflightLookups.delete(rollNo);
+      });
+    inflightLookups.set(rollNo, promise);
+  }
+
+  const payload = await promise;
+  return {
+    ...payload,
+    cached: false,
+    responseTimeMs: Math.max(1, Date.now() - startedAt),
+  };
+}
+
+// ── Vercel Serverless / Dev Handler ──────────────────────────────────────────
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") return res.status(204).end();
-  if (req.method !== "POST")    return res.status(405).json({ error: "Method not allowed." });
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed." });
 
-  // Parse body
   let body;
-  try { body = typeof req.body === "string" ? JSON.parse(req.body) : req.body; }
-  catch { return res.status(400).json({ error: "Invalid JSON body." }); }
+  try {
+    body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+  } catch {
+    return res.status(400).json({ error: "Invalid JSON body." });
+  }
 
-  const { studentId, password } = body || {};
-  if (!studentId || !password || typeof studentId !== "string" || typeof password !== "string")
-    return res.status(400).json({ error: "studentId and password are required." });
-  if (studentId.length > 20 || password.length > 64)
-    return res.status(400).json({ error: "Input too long." });
+  const rawRoll = body?.rollNo ?? body?.studentId;
+  const forceRefresh = Boolean(body?.refresh);
 
-  // Rate limiting
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] ?? "unknown";
-  const sid = studentId.toUpperCase();
-  if (rateCheck(ipHits, ip, IP_LIMIT))
+  if (!rawRoll || typeof rawRoll !== "string") {
+    return res.status(400).json({ error: "Roll number is required." });
+  }
+
+  const rollNo = rawRoll.trim().toUpperCase();
+  if (rollNo.length < 4 || rollNo.length > 20 || !/^[A-Z0-9-]+$/i.test(rollNo)) {
+    return res.status(400).json({ error: "Please enter a valid roll number (e.g. 26L31A05DJ)." });
+  }
+
+  const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ?? "unknown";
+  if (rateCheck(ipHits, ip, IP_LIMIT)) {
     return res.status(429).json({ error: "Too many requests. Please wait a minute." });
-  if (rateCheck(idHits, sid, ID_LIMIT))
-    return res.status(429).json({ error: "Too many requests for this student ID. Please wait." });
+  }
+  if (rateCheck(rollHits, rollNo, ROLL_LIMIT)) {
+    return res.status(429).json({ error: "Too many lookups for this roll number. Please wait." });
+  }
 
   try {
-    const data = await fetchAttendance(studentId, password);
+    const data = await lookupAttendance(rollNo, forceRefresh);
     return res.status(200).json(data);
   } catch (err) {
-    if (err && err.status) return res.status(err.status).json({ error: err.message });
-    if (err?.name === "AbortError") return res.status(504).json({ error: "The college portal timed out. Try again." });
+    if (err && err.status) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    if (err?.name === "AbortError") {
+      return res.status(504).json({ error: "The college portal timed out. Please try again." });
+    }
     return res.status(502).json({ error: "Could not reach the college portal. Try again later." });
   }
 }
