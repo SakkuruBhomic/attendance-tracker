@@ -1,7 +1,7 @@
 {
-  "name": "Attendance Tracker — Vignan IT",
+  "name": "Attendance Tracker — VIIT",
   "short_name": "Attendance",
-  "description": "Student attendance tracking, what-if class simulator, and detention threshold alerts for Vignan IT students.",
+  "description": "Student attendance tracking, what-if class simulator, and detention threshold alerts for VIIT students.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080C14",

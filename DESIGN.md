@@ -1,4 +1,4 @@
-# Design Brief: Attendance Tracker (Vignan IT)
+# Design Brief: Attendance Tracker (VIIT)
 *Visual Identity, Motion Architecture, and UX Specification*
 
 ---
@@ -56,7 +56,7 @@
 ## 4. Key Component Architecture
 
 1. **Header / Identity Bar**:
-   - Live network status & college branding ("Vignan IT • JNTUK").
+   - Live network status & college branding ("VIIT").
    - Time-aware dynamic greeting ("Good evening, Bhomic").
    - Quick Actions: Theme switcher, "Remember Me" status, and Logout/Clear Data.
 2. **Radial Overall Meter**:

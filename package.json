@@ -1,7 +1,7 @@
 {
   "name": "attendance-tracker",
   "version": "1.0.0",
-  "description": "Attendance Tracker for Vignan IT students",
+  "description": "Attendance Tracker for VIIT students",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Attendance Tracker — Vignan Institute of Technology & Science</title>
-  <meta name="description" content="Instant student attendance lookup, 8-period live daily tracking, what-if simulator, and end-of-day planner for Vignan IT students.">
+  <title>Attendance Tracker — VIIT</title>
+  <meta name="description" content="Instant student attendance lookup, live period-by-period daily tracking, what-if simulator, and end-of-day planner for VIIT students.">
   <meta name="theme-color" content="#080C14">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
@@ -1112,7 +1112,7 @@
 
     .period-toggle-grid {
       display: grid;
-      grid-template-columns: repeat(8, 1fr);
+      grid-template-columns: repeat(var(--periods-count, 8), 1fr);
       gap: 0.38rem;
     }
 
@@ -1268,7 +1268,7 @@
 
     @media (min-width: 680px) {
       .periods-8-grid {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
+        grid-template-columns: repeat(var(--periods-count, 8), minmax(0, 1fr));
       }
     }
 
@@ -2244,7 +2244,7 @@
         </div>
         <div class="brand-text">
           <h1><em>Attendance</em>Tracker</h1>
-          <span>Vignan IT • 8-Period Sync</span>
+          <span id="brandSubText">VIIT • Live Attendance Sync</span>
         </div>
       </a>
 
@@ -2286,17 +2286,17 @@
 
         <div class="hero-badge">
           <span class="live-dot"><span class="live-pulse-ring"></span></span>
-          Live 8-Period College Sync
+          Live VIIT Attendance Sync
         </div>
 
         <h2 class="hero-title">Check Attendance. <span>Instantly.</span></h2>
-        <p class="hero-subtitle">Enter your roll number to view your live attendance percentage, all 8 daily periods (P1–P8), subject breakdown, and skip planner.</p>
+        <p class="hero-subtitle">Enter your roll number to view your live attendance percentage, daily periods (P1–P7 / P1–P8), subject breakdown, and skip planner.</p>
 
-        <!-- Original animated 8-period preview strip -->
+        <!-- Original animated daily period preview strip -->
         <div class="preview-strip" aria-hidden="true">
           <div class="preview-strip-left">
-            <div class="preview-strip-title">Today's 8-Class Live Feed</div>
-            <div class="preview-strip-sub">P1 • P2 • P3 • P4 • P5 • P6 • P7 • P8</div>
+            <div class="preview-strip-title">Today's Live Period Feed</div>
+            <div class="preview-strip-sub">7 Periods (23/24/25) • 8 Periods (26)</div>
           </div>
           <div class="preview-dots">
             <div class="preview-dot"></div>
@@ -2332,7 +2332,7 @@
                   <circle cx="12" cy="7" r="4"/>
                 </svg>
                 <input type="text" id="rollNoInput" name="rollNo" class="form-input"
-                       placeholder="e.g. 26L31A05DJ" required maxlength="20"
+                       placeholder="e.g. 26L31A05DJ / 25L31A0501" required maxlength="20"
                        autocapitalize="characters" autocomplete="off" spellcheck="false">
               </div>
             </div>
@@ -2468,10 +2468,10 @@
               </div>
             </div>
 
-            <!-- 8-Period Today Bunk / What-If Toggle (P1–P8) -->
+            <!-- Daily Today Bunk / What-If Toggle -->
             <div class="today-bunk-box">
               <div class="today-bunk-header">
-                <span class="today-bunk-title">Simulate Today's Periods (1–8)</span>
+                <span class="today-bunk-title" id="todayBunkTitle">Simulate Today's Periods (1–8)</span>
                 <button type="button" class="today-bunk-reset" id="resetTodaySimBtn">Reset</button>
               </div>
               <div class="period-toggle-grid" id="todayToggleGrid"></div>
@@ -2486,8 +2486,8 @@
         <!-- RIGHT CONTENT COLUMN -->
         <div class="dashboard-content">
 
-          <!-- Live 8-Period Daily Attendance Card (Always Visible) -->
-          <section class="daily-live-card" aria-label="Today's 8-period live attendance">
+          <!-- Live Daily Attendance Card (Always Visible) -->
+          <section class="daily-live-card" id="dailyLiveSection" aria-label="Today's live attendance">
             <div class="daily-live-top">
               <div class="daily-live-heading">
                 <span class="live-dot"><span class="live-pulse-ring"></span></span>
@@ -2510,7 +2510,7 @@
             <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="subjects">
               Subjects &amp; What-If
             </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="planner">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="planner" id="plannerTabBtn">
               End-of-Day Planner (8/day)
             </button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="register">
@@ -2562,13 +2562,13 @@
             </div>
           </div>
 
-          <!-- TAB 2: END-OF-DAY PLANNER (8 CLASSES / DAY) -->
+          <!-- TAB 2: END-OF-DAY PLANNER -->
           <div class="tab-panel" id="tabPlanner" role="tabpanel">
             <div class="planner-card">
               <div class="planner-header">
                 <div>
-                  <h3>At the End of the Day (8 Classes/Day)</h3>
-                  <p>Projects attendance across remaining college days using 8 periods per working day.</p>
+                  <h3 id="plannerTitle">At the End of the Day (8 Classes/Day)</h3>
+                  <p id="plannerSubtitle">Projects attendance across remaining college days using 8 periods per working day.</p>
                 </div>
                 <button type="button" class="btn-xs" id="resetPlannerBtn">Reset Planner</button>
               </div>
@@ -2579,7 +2579,7 @@
                 <span class="legend-pill legend-off">Gray = Sunday / Holiday</span>
               </div>
 
-              <div class="hint-pulse-bar">
+              <div class="hint-pulse-bar" id="plannerHintBar">
                 Tap any day row to cycle Attend (+8) → Leave → Holiday • Swipe right for Leave | left for Holiday
               </div>
 
@@ -2614,17 +2614,17 @@
               <div class="eod-section-label">Present Attendance</div>
               <div id="eodPresentRow"></div>
 
-              <div class="eod-section-label">End of the Day Projection (8 Periods/Day)</div>
+              <div class="eod-section-label" id="eodProjectionLabel">End of the Day Projection (8 Periods/Day)</div>
               <div class="eod-list" id="eodProjectionList"></div>
             </div>
           </div>
 
-          <!-- TAB 3: DAYWISE REGISTER (P1–P8) -->
+          <!-- TAB 3: DAYWISE REGISTER -->
           <div class="tab-panel" id="tabRegister" role="tabpanel">
             <div class="register-card">
               <div class="register-top">
                 <div>
-                  <h3>Day-by-Day Attendance Register (P1–P8)</h3>
+                  <h3 id="registerTitle">Day-by-Day Attendance Register (P1–P8)</h3>
                   <p style="font-size:0.78rem; color:var(--text-secondary);" id="registerSemMeta">—</p>
                 </div>
                 <div class="filter-chips">
@@ -2635,7 +2635,7 @@
 
               <div class="table-scroll">
                 <table class="daywise-table">
-                  <thead>
+                  <thead id="daywiseRegisterHead">
                     <tr>
                       <th>Date</th>
                       <th>Day</th>
@@ -2677,7 +2677,7 @@
         Created by <span>Sakkuru Bhomic</span>
       </div>
       <span>•</span>
-      <span>Vignan Institute of Technology &amp; Science</span>
+      <span>VIIT</span>
     </div>
   </footer>
 
@@ -2685,10 +2685,30 @@
     // ── Constants ────────────────────────────────────────────────────────────
     const SAFE_THRESHOLD = 75.0;
     const WARNING_THRESHOLD = 65.0;
-    const PERIODS_PER_DAY = 8;
     const LOCAL_STORAGE_KEY = 'vignan_attendance_snapshot_v2';
     const LEGACY_STORAGE_KEY = 'vignan_attendance_snapshot_v1';
     const THEME_STORAGE_KEY = 'vignan_theme_preference';
+
+    function getPeriodsPerDay(data = currentAttendanceData) {
+      const rollNo = String(data?.rollNo || '').trim().toUpperCase();
+      if (/^(23|24|25)/.test(rollNo)) return 7;
+      const fromApi = data?.daywise?.periodsPerDay;
+      if (Number.isInteger(fromApi) && fromApi > 0) return fromApi;
+      if (/^26/.test(rollNo)) return 8;
+      return 8;
+    }
+
+    function updatePeriodLabels(periodsPerDay) {
+      document.getElementById('brandSubText').textContent = `VIIT • ${periodsPerDay}-Period Sync`;
+      document.getElementById('todayBunkTitle').textContent = `Simulate Today's Periods (1–${periodsPerDay})`;
+      document.getElementById('dailyLiveSection').setAttribute('aria-label', `Today's ${periodsPerDay}-period live attendance`);
+      document.getElementById('plannerTabBtn').textContent = `End-of-Day Planner (${periodsPerDay}/day)`;
+      document.getElementById('plannerTitle').textContent = `At the End of the Day (${periodsPerDay} Classes/Day)`;
+      document.getElementById('plannerSubtitle').textContent = `Projects attendance across remaining college days using ${periodsPerDay} periods per working day.`;
+      document.getElementById('plannerHintBar').textContent = `Tap any day row to cycle Attend (+${periodsPerDay}) → Leave → Holiday • Swipe right for Leave | left for Holiday`;
+      document.getElementById('eodProjectionLabel').textContent = `End of the Day Projection (${periodsPerDay} Periods/Day)`;
+      document.getElementById('registerTitle').textContent = `Day-by-Day Attendance Register (P1–P${periodsPerDay})`;
+    }
 
     // ── State ────────────────────────────────────────────────────────────────
     let currentAttendanceData = null;
@@ -3017,6 +3037,7 @@
         speedBadge.style.display = 'none';
       }
 
+      updatePeriodLabels(getPeriodsPerDay(data));
       renderStudentHeader(data);
       renderDailyLiveCard(data.daywise);
       renderTodaySimulator();
@@ -3031,6 +3052,7 @@
         clearTimeout(typewriterTimer);
         typewriterTimer = null;
       }
+      document.getElementById('brandSubText').textContent = 'VIIT • Live Attendance Sync';
       const loginView = document.getElementById('loginView');
       const skeletonView = document.getElementById('skeletonView');
       const dashboardView = document.getElementById('dashboardView');
@@ -3089,7 +3111,7 @@
       return `${Math.floor(hrs / 24)}d ago`;
     }
 
-    // ── Overall Math & Skip/Need Calculation (8 periods/day) ─────────────────
+    // ── Overall Math & Skip/Need Calculation (7 or 8 periods/day) ────────────
     function calcSkipOrNeed(attended, total) {
       if (total <= 0) return { isSafe: true, count: 0, pct: 0 };
       const pct = (attended / total) * 100;
@@ -3102,12 +3124,13 @@
     }
 
     function getTodaySimulationDelta() {
+      const periodsPerDay = getPeriodsPerDay();
       const todayPeriods = getTodayPeriodArray();
       let deltaAtt = 0;
       let deltaHeld = 0;
       let unmarkedBunks = 0;
 
-      for (let i = 0; i < PERIODS_PER_DAY; i++) {
+      for (let i = 0; i < periodsPerDay; i++) {
         const real = todayPeriods[i] || '-';
         const ov = todaySimOverrides[i];
         if (!ov) continue;
@@ -3124,11 +3147,12 @@
     }
 
     function getTodayPeriodArray() {
+      const periodsPerDay = getPeriodsPerDay();
       const dw = currentAttendanceData?.daywise;
       if (dw?.hasTodayRecord && Array.isArray(dw.today?.periods)) {
-        return Array.from({ length: PERIODS_PER_DAY }, (_, i) => dw.today.periods[i] || '-');
+        return Array.from({ length: periodsPerDay }, (_, i) => dw.today.periods[i] || '-');
       }
-      return Array(PERIODS_PER_DAY).fill('-');
+      return Array(periodsPerDay).fill('-');
     }
 
     function updateSimulatedOverallAndPlanner() {
@@ -3171,9 +3195,10 @@
       const offset = circumference - (Math.min(100, Math.max(0, pct)) / 100) * circumference;
       meterCircle.style.strokeDashoffset = Math.max(0, offset);
 
+      const periodsPerDay = getPeriodsPerDay();
       const { isSafe, count } = calcSkipOrNeed(attended, total);
-      const daysPart = Math.floor(count / PERIODS_PER_DAY);
-      const remPeriods = count % PERIODS_PER_DAY;
+      const daysPart = Math.floor(count / periodsPerDay);
+      const remPeriods = count % periodsPerDay;
 
       skipHeroValue.textContent = count;
       skipDaysPill.textContent = `${daysPart} day${daysPart !== 1 ? 's' : ''}`;
@@ -3194,7 +3219,7 @@
         pctDisplay.style.color = 'var(--status-safe)';
         bufferBox.classList.add('status-safe-card');
         bufferText.textContent = count > 0
-          ? `Safe zone: skip up to ${count} period${count !== 1 ? 's' : ''} (${daysPart}d ${remPeriods}p at 8/day)`
+          ? `Safe zone: skip up to ${count} period${count !== 1 ? 's' : ''} (${daysPart}d ${remPeriods}p at ${periodsPerDay}/day)`
           : `Right on the 75% safe line (${pct.toFixed(2)}%)`;
       } else if (pct >= WARNING_THRESHOLD) {
         skipHeroLabel.textContent = 'Periods needed';
@@ -3231,18 +3256,21 @@
       requestAnimationFrame(update);
     }
 
-    // ── Live 8-Period Daily Card ─────────────────────────────────────────────
+    // ── Live Daily Period Card (P1–P7 or P1–P8) ──────────────────────────────
     function renderDailyLiveCard(daywise) {
+      const periodsPerDay = getPeriodsPerDay();
       const datePill = document.getElementById('dailyLiveDatePill');
       const countsRow = document.getElementById('dailyCountsRow');
       const grid = document.getElementById('dailyPeriodsGrid');
       const caption = document.getElementById('dailyLiveCaption');
       const latestHint = document.getElementById('dailyLatestHint');
 
+      grid.style.setProperty('--periods-count', String(periodsPerDay));
+
       const hasToday = Boolean(daywise?.hasTodayRecord && daywise.today);
       const periods = hasToday
-        ? Array.from({ length: PERIODS_PER_DAY }, (_, i) => daywise.today.periods[i] || '-')
-        : Array(PERIODS_PER_DAY).fill('-');
+        ? Array.from({ length: periodsPerDay }, (_, i) => daywise.today.periods[i] || '-')
+        : Array(periodsPerDay).fill('-');
 
       const presentCount = periods.filter(p => p === 'P').length;
       const absentCount = periods.filter(p => p === 'A').length;
@@ -3272,22 +3300,27 @@
       }).join('');
 
       if (!hasToday && daywise?.latestDay) {
-        caption.textContent = `Today's 8 periods (P1–P8) are currently unmarked. Latest recorded day:`;
+        caption.textContent = `Today's ${periodsPerDay} periods (P1–P${periodsPerDay}) are currently unmarked. Latest recorded day:`;
         latestHint.textContent = `${daywise.latestDay.date} (${daywise.latestDay.presentCount}P / ${daywise.latestDay.absentCount}A)`;
+      } else if (!hasToday) {
+        caption.textContent = `Today's ${periodsPerDay} periods (P1–P${periodsPerDay}) are currently unmarked.`;
+        latestHint.textContent = daywise?.reportDate ? `Portal date: ${daywise.reportDate}` : '';
       } else {
-        caption.textContent = `Live P1–P8 period marks. Unmarked slots are displayed separately from absences.`;
+        caption.textContent = `Live P1–P${periodsPerDay} period marks. Unmarked slots are displayed separately from absences.`;
         latestHint.textContent = daywise?.reportDate ? `Portal date: ${daywise.reportDate}` : '';
       }
     }
 
-    // ── Today 8-Period Interactive Toggle ────────────────────────────────────
+    // ── Today Interactive Period Toggle (1–7 or 1–8) ─────────────────────────
     function renderTodaySimulator() {
+      const periodsPerDay = getPeriodsPerDay();
       const grid = document.getElementById('todayToggleGrid');
       const resetBtn = document.getElementById('resetTodaySimBtn');
       const hintEl = document.getElementById('todayBunkHint');
       const periods = getTodayPeriodArray();
       const hasOverrides = Object.keys(todaySimOverrides).length > 0;
 
+      grid.style.setProperty('--periods-count', String(periodsPerDay));
       resetBtn.classList.toggle('visible', hasOverrides);
 
       grid.innerHTML = periods.map((real, idx) => {
@@ -3308,7 +3341,7 @@
       }).join('');
 
       if (!hasOverrides) {
-        hintEl.textContent = 'Tap periods 1–8 to simulate bunking unmarked slots or flipping today’s P/A status.';
+        hintEl.textContent = `Tap periods 1–${periodsPerDay} to simulate bunking unmarked slots or flipping today’s P/A status.`;
       } else {
         const { deltaAtt, deltaHeld } = getTodaySimulationDelta();
         const parts = [];
@@ -3329,7 +3362,7 @@
       updateSimulatedOverallAndPlanner();
     }
 
-    // ── End-of-Day Planner (8 Classes / Day) ─────────────────────────────────
+    // ── End-of-Day Planner (7 or 8 Classes / Day) ────────────────────────────
     function parseDMY(str) {
       if (!str) return null;
       const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -3350,6 +3383,7 @@
 
     function renderEndOfDayPlanner() {
       if (!currentAttendanceData) return;
+      const periodsPerDay = getPeriodsPerDay();
       const presentRowEl = document.getElementById('eodPresentRow');
       const listEl = document.getElementById('eodProjectionList');
 
@@ -3420,10 +3454,10 @@
           }
         } else {
           if (dayMode === 'work') {
-            runningAtt += PERIODS_PER_DAY;
-            runningTotal += PERIODS_PER_DAY;
+            runningAtt += periodsPerDay;
+            runningTotal += periodsPerDay;
           } else if (dayMode === 'leave') {
-            runningTotal += PERIODS_PER_DAY;
+            runningTotal += periodsPerDay;
           }
         }
 
@@ -3577,12 +3611,25 @@
       });
     }
 
-    // ── Daywise Register Table (P1–P8) ───────────────────────────────────────
+    // ── Daywise Register Table (P1–P7 or P1–P8) ──────────────────────────────
     function renderDaywiseRegister() {
+      const periodsPerDay = getPeriodsPerDay();
+      const thead = document.getElementById('daywiseRegisterHead');
       const tbody = document.getElementById('daywiseRegisterBody');
       const emptyEl = document.getElementById('emptyRegisterState');
       const metaEl = document.getElementById('registerSemMeta');
       const dw = currentAttendanceData?.daywise;
+
+      const periodHeaders = Array.from({ length: periodsPerDay }, (_, i) => `<th>P${i + 1}</th>`).join('');
+      thead.innerHTML = `
+        <tr>
+          <th>Date</th>
+          <th>Day</th>
+          ${periodHeaders}
+          <th>P</th>
+          <th>A</th>
+        </tr>
+      `;
 
       if (!dw) {
         tbody.innerHTML = '';
@@ -3609,7 +3656,7 @@
 
       emptyEl.style.display = 'none';
       tbody.innerHTML = rows.map(r => {
-        const cells = Array.from({ length: PERIODS_PER_DAY }, (_, i) => {
+        const cells = Array.from({ length: periodsPerDay }, (_, i) => {
           const mark = r.periods?.[i] || '-';
           const cls = mark === 'P' ? 'reg-P' : (mark === 'A' ? 'reg-A' : 'reg-U');
           const txt = mark === '-' ? '—' : mark;

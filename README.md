@@ -1,21 +1,21 @@
-# Attendance Tracker — Vignan IT
+# Attendance Tracker — VIIT
 
-A student attendance application, 8-period live daily tracker, and what-if class planner for students of Vignan Institute of Technology & Science ([webprosindia.com/vignanit](https://webprosindia.com/vignanit/)).
+A student attendance application, live daily period tracker (7 periods for 23/24/25 batches and 8 periods for 26 batches), and what-if class planner for students of VIIT ([webprosindia.com/vignanit](https://webprosindia.com/vignanit/)).
 
 **Created by Sakkuru Bhomic**
 
 ## How it works
 
-1. Student enters only their **Roll Number** (e.g. `26L31A05DJ`) — no password entry needed on the client.
+1. Student enters only their **Roll Number** (e.g. `26L31A05DJ` or `25L31A0501`) — no password entry needed on the client.
 2. The backend (`api/attendance.js`) maintains a shared, persistent portal session with automatic expiry recovery and short-lived per-roll caching.
-3. It fetches both subject-wise performance (`ShowPerformance`) and 8-period day-wise attendance (`StudentDaywiseAttendance`) in parallel.
-4. The frontend displays overall percentage, skip budget (`days + periods` on an **8-class day**), live `P1`–`P8` today status, an interactive 8-period End-of-Day Planner, and subject-wise What-If simulation.
+3. It fetches both subject-wise performance (`ShowPerformance`) and day-wise attendance (`StudentDaywiseAttendance`) in parallel, supporting all student years (`23`, `24`, `25` with 7 periods/day; `26` with 8 periods/day).
+4. The frontend displays overall percentage, skip budget (`days + periods` based on a **7-class** or **8-class** day), live `P1`–`P7` / `P1`–`P8` today status, an interactive End-of-Day Planner, and subject-wise What-If simulation.
 
 ## Key Features
 
 - **Instant Roll-Number Lookup**: Reuses a single server session across student lookups with in-flight request deduplication and 2-minute caching.
-- **8-Period Live Daily Attendance (`P1`–`P8`)**: Shows Present (`P`), Absent (`A`), and Unmarked (`—`) slots separately for all 8 periods, plus a full Daywise Register tab.
-- **8-Class End-of-Day Planner & Today Bunk Simulator**: Toggle periods `1`–`8` today, mark Leave/Holiday dates on the calendar, or click/swipe days in the End-of-Day projection list (8 classes per working day).
+- **All-Years Period Support (`P1`–`P7` & `P1`–`P8`)**: Automatically uses 7 periods/day for roll numbers starting with `23`, `24`, `25` and 8 periods/day for `26`, showing Present (`P`), Absent (`A`), and Unmarked (`—`) slots separately plus a full Daywise Register tab.
+- **End-of-Day Planner & Today Bunk Simulator**: Toggle periods `1`–`7` or `1`–`8` today, mark Leave/Holiday dates on the calendar, or click/swipe days in the End-of-Day projection list (7 or 8 classes per working day).
 - **Subject Breakdown & What-If Simulator**: Filter (`Critical <65%`, `Borderline 65–75%`, `Safe ≥75%`), search, sort, and simulate upcoming classes per subject.
 - **Dark-First Dual Theme & Installable PWA**: Instant Dark/Light theme switcher and static shell caching (`api/*` responses are strictly network-only).
 

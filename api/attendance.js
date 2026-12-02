@@ -319,17 +319,34 @@ function normalizePeriodMark(rawText) {
   return "-";
 }
 
-function parseDaywiseHtml(raw) {
+function getDefaultPeriodsForRoll(rollNo) {
+  const normalized = String(rollNo || "").trim().toUpperCase();
+  if (/^(23|24|25)/.test(normalized)) return 7;
+  if (/^26/.test(normalized)) return 8;
+  return 8;
+}
+
+function resolvePeriodsPerDay(rollNo, detectedPeriodsPerDay = null) {
+  const normalized = String(rollNo || "").trim().toUpperCase();
+  if (/^(23|24|25)/.test(normalized)) return 7;
+  if (Number.isInteger(detectedPeriodsPerDay) && detectedPeriodsPerDay > 0) {
+    return detectedPeriodsPerDay;
+  }
+  return getDefaultPeriodsForRoll(normalized);
+}
+
+function parseDaywiseHtml(raw, rollNo = "") {
   const html = unwrapAjaxHtml(raw);
   const todayIST = getTodayIST();
+  const defaultPeriods = getDefaultPeriodsForRoll(rollNo);
 
   const fallback = {
     semesterStart: null,
     semesterEnd: null,
     academicYear: null,
     reportDate: todayIST,
-    periodsPerDay: 8,
-    detectedPeriodsPerDay: 8,
+    periodsPerDay: defaultPeriods,
+    detectedPeriodsPerDay: defaultPeriods,
     todayDate: todayIST,
     hasTodayRecord: false,
     today: null,
@@ -378,7 +395,8 @@ function parseDaywiseHtml(raw) {
     else if (/absent/i.test(label)) absentCol = idx;
   });
 
-  const detectedPeriodsPerDay = periodCols.length || 8;
+  const detectedPeriodsPerDay = periodCols.length || defaultPeriods;
+  const periodsPerDay = resolvePeriodsPerDay(rollNo, periodCols.length || null);
   const days = [];
 
   headerRow.parent().find("tr").each((_, tr) => {
@@ -393,8 +411,8 @@ function parseDaywiseHtml(raw) {
     const rawPeriods = periodCols.map(colIdx =>
       normalizePeriodMark($(cells[colIdx]).text())
     );
-    // Normalize to 8 slots (P1..P8) so the 8-period UI displays uniformly
-    const periods = Array.from({ length: 8 }, (_, i) => rawPeriods[i] || "-");
+    // Normalize to this student's daily period count (7 for 23/24/25, 8 for 26)
+    const periods = Array.from({ length: periodsPerDay }, (_, i) => rawPeriods[i] || "-");
 
     let presentCount = presentCol >= 0 ? parseInt($(cells[presentCol]).text().trim(), 10) : NaN;
     let absentCount = absentCol >= 0 ? parseInt($(cells[absentCol]).text().trim(), 10) : NaN;
@@ -422,7 +440,7 @@ function parseDaywiseHtml(raw) {
     semesterEnd,
     academicYear,
     reportDate,
-    periodsPerDay: 8,
+    periodsPerDay,
     detectedPeriodsPerDay,
     todayDate: todayIST,
     hasTodayRecord: Boolean(todayRow),
@@ -479,7 +497,7 @@ async function fetchFromPortalWithSession(rollNo) {
   }
 
   const perfData = parsePerformanceHtml(res.perfRaw, rollNo);
-  const daywise = parseDaywiseHtml(res.dayRaw);
+  const daywise = parseDaywiseHtml(res.dayRaw, rollNo);
 
   return {
     ...perfData,
