@@ -9,6 +9,7 @@
     "test:api": "node scripts/test-api.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "cheerio": "^1.0.0"
   },
   "devDependencies": {
