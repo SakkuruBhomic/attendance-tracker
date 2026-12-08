@@ -6,9 +6,7 @@ A student attendance application, live daily period tracker (7 periods for 23/24
 
 ## NSRIT
 
-Ten-character roll numbers with `NU` in positions 3 and 4 open NSRIT Student Login. A student enters their personal portal password to load the attendance table from their signed-in profile. The dashboard displays the portal’s overall percentage, classes attended and held, subject breakdown, and subject what-if calculator. Each lookup uses a new session. The tracker keeps NSRIT reports and passwords out of persistent storage.
-
-Students using the college’s shared initial password can open the official portal and paste their own attendance table using **Use a report from Student Login**. The browser reads the pasted report locally. [NSRIT student portal](https://www.webprosindia.com/nsrit/Default.aspx)
+Ten-character roll numbers with `NU` in positions 3 and 4 automatically route to NSRIT Student Login. The tracker first tries the default student password (`webcap`) automatically; if the portal rejects it, it prompts the student for their personal NSRIT password (or lets them paste their attendance table locally). It loads overall and subject attendance from `StudentProfile.aspx`, daily subject marks from `studentacadamicregister.aspx`, and semester dates from `AcademicCalenderReport.aspx` in parallel so the dashboard, planner, and register match the VIIT experience. Each lookup uses an isolated session with zero server-side credential or student-data caching, while students can optionally keep a local snapshot on their device. [NSRIT student portal](https://www.webprosindia.com/nsrit/Default.aspx)
 
 ## VIIT
 

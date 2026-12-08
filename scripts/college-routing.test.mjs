@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/attendance.js';
 import { parsePastedReport } from '../public/nsrit-report.mjs';
+import { readAcademicCalendar, readRegister } from '../lib/nsrit-register.js';
 
 const nsritRoll = '00NU000000';
 const table = [
@@ -12,6 +13,27 @@ const table = [
 ];
 const reportHtml = '<table class="cellBorder">' + table.map(row =>
   '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</table>';
+
+const calendarHtml = '<table><tr><td>1</td><td>31/08/2026</td><td>02/01/2027</td><td>Sem 1</td></tr></table>';
+const register = '<table><tr><td class="reportData2">:&nbsp;' + nsritRoll + '</td></tr></table>' +
+  '<table><tr><td>Sl.No</td><td>Subject</td><td>07/12</td><td>08/12</td><td>Atted/Held</td></tr>' +
+  '<tr><td>1</td><td>Lab</td><td>P&nbsp;P</td><td>A</td><td>2/3</td></tr>' +
+  '<tr><td>2</td><td>Maths</td><td>-</td><td>P</td><td>1/1</td></tr></table>';
+
+test('NSRIT Academic Register groups multiple marks by subject and day', () => {
+  const cal = readAcademicCalendar(calendarHtml);
+  assert.deepEqual(cal, { semesterStart: '31/08/2026', semesterEnd: '02/01/2027' });
+  const dw = readRegister(register, nsritRoll, cal);
+  assert.equal(dw.periodsPerDay, 2);
+  assert.equal(dw.semesterEnd, '02/01/2027');
+  assert.deepEqual(dw.recentDays.map(d => [d.date, d.day, d.presentCount, d.absentCount]), [
+    ['08/12', 'Tue', 1, 1],
+    ['07/12', 'Mon', 2, 0],
+  ]);
+  assert.deepEqual(dw.recentDays[1].entries, [{subject:'Lab', marks:['P','P']}]);
+  assert.equal(readRegister(register, 'DIFFERENT'), null);
+  assert.equal(readRegister(register.replace('P&nbsp;P','?'), nsritRoll), null);
+});
 
 async function post(body) {
   const res = {
@@ -30,9 +52,10 @@ test('pasted report uses portal totals and rejects a partial table', () => {
   assert.throws(() => parsePastedReport(text.replace('2\t1\t50', '2\t9\t50')));
 });
 
-test('each NSRIT lookup authenticates its own student before fetching the report', async t => {
+test('NSRIT tries default password webcap first and prompts on rejection', async t => {
   let owner = nsritRoll;
   let reportOwner = nsritRoll;
+  let acceptedPassword = 'webcap';
   let reportRequests = 0;
   let loginAttempts = 0;
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -45,31 +68,49 @@ test('each NSRIT lookup authenticates its own student before fetching the report
       loginAttempts++;
       assert.equal(options.body.get('txtId2'), nsritRoll);
       assert.equal(options.headers.Cookie, 'init=fixture');
-      if (options.body.get('txtPwd2') !== 'fixture-password') return new Response('<input id=txtPwd2>');
+      if (options.body.get('txtPwd2') !== acceptedPassword) return new Response('<input id=txtPwd2>');
       return new Response(null, { status: 302, headers: { Location: '/nsrit/StudentMaster.aspx', 'Set-Cookie': 'account=test' } });
     }
     assert.match(options.headers.Cookie, /account=test/);
-    if (path.endsWith('/StudentMaster.aspx')) return new Response('<iframe name=capIframe></iframe>');
     if (path.endsWith('/StudentProfile.aspx')) {
       return new Response('<input id="student_txtRollNo" value="' + owner + '"><script src="/nsrit/ajax/StudentProfile,App_Web_studentprofile.aspx.fixture.ashx"></script>');
     }
+    if (path.endsWith('/studentacadamicregister.aspx')) return new Response(register);
+    if (path.endsWith('/AcademicCalenderReport.aspx')) return new Response(calendarHtml);
     reportRequests++;
     assert.equal(options.body, 'RollNo=' + nsritRoll + '\nisImageDisplay=false');
     return new Response('<table><tr><td>' + reportOwner + '</td></tr></table>' + reportHtml);
   });
-  assert.equal((await post({ rollNo: nsritRoll })).status, 401);
+
+  // Invalid roll format fails before touching portal
   assert.equal((await post({ rollNo: '00NU000' })).status, 400);
   assert.equal(fetchMock.mock.callCount(), 0);
-  const result = await post({ rollNo: nsritRoll.toLowerCase(), password: 'fixture-password' });
-  assert.equal(result.status, 200);
-  assert.equal(result.data.college, 'NSRIT');
-  assert.equal(result.data.overall.percentage, 95);
-  assert.equal(result.data.subjects.length, 2);
-  assert.equal((await post({ rollNo: nsritRoll, password: 'invalid-fixture' })).status, 401);
-  assert.equal(loginAttempts, 2);
+
+  // Default password webcap works automatically when password is omitted
+  const defaultResult = await post({ rollNo: nsritRoll.toLowerCase() });
+  assert.equal(defaultResult.status, 200);
+  assert.equal(defaultResult.data.college, 'NSRIT');
+  assert.equal(defaultResult.data.usedDefaultPassword, true);
+  assert.equal(defaultResult.data.overall.percentage, 95);
+  assert.equal(defaultResult.data.subjects.length, 2);
+  assert.equal(defaultResult.data.daywise.recentDays.length, 2);
+  assert.equal(defaultResult.data.daywise.semesterEnd, '02/01/2027');
+
+  // If student changed password, omitted password fails with 401 + needsPassword
+  acceptedPassword = 'fixture-password';
+  const rejectedDefault = await post({ rollNo: nsritRoll });
+  assert.equal(rejectedDefault.status, 401);
+  assert.equal(rejectedDefault.data.needsPassword, true);
+
+  // Supplying personal password succeeds
+  const customResult = await post({ rollNo: nsritRoll, password: 'fixture-password' });
+  assert.equal(customResult.status, 200);
+  assert.equal(customResult.data.usedDefaultPassword, false);
+  assert.equal(loginAttempts, 3);
+
   owner = 'DIFFERENT';
   assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password' })).status, 502);
-  assert.equal(reportRequests, 1);
+  assert.equal(reportRequests, 2);
   owner = nsritRoll;
   reportOwner = 'DIFFERENT';
   assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password' })).status, 502);

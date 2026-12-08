@@ -599,7 +599,10 @@ export default async function handler(req, res) {
     return res.status(200).json(data);
   } catch (err) {
     if (err && err.status) {
-      return res.status(err.status).json({ error: err.message });
+      return res.status(err.status).json({
+        error: err.message,
+        ...(err.needsPassword ? { needsPassword: true } : {}),
+      });
     }
     if (err?.name === "AbortError" || err?.name === "TimeoutError") {
       return res.status(504).json({ error: "The college portal timed out. Please try again." });
