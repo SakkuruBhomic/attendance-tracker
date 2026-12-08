@@ -3,6 +3,7 @@
 
 import crypto from "node:crypto";
 import { load } from "cheerio";
+import { lookupNsrit } from "../lib/nsrit.js";
 
 // ── Portal Endpoints & Constants ─────────────────────────────────────────────
 const BASE = "https://webprosindia.com/vignanit";
@@ -584,13 +585,23 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (rollNo.slice(2, 4) === "NU") {
+      if (!/^[A-Z0-9]{2}NU[A-Z0-9]{6}$/.test(rollNo)) {
+        return res.status(400).json({ error: "NSRIT roll numbers have 10 characters with NU in positions 3 and 4." });
+      }
+      if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
+        return res.status(403).json({ error: "Open Attendance Tracker to sign in." });
+      }
+      const data = await lookupNsrit(rollNo, body.password);
+      return res.status(200).json(data);
+    }
     const data = await lookupAttendance(rollNo, forceRefresh);
     return res.status(200).json(data);
   } catch (err) {
     if (err && err.status) {
       return res.status(err.status).json({ error: err.message });
     }
-    if (err?.name === "AbortError") {
+    if (err?.name === "AbortError" || err?.name === "TimeoutError") {
       return res.status(504).json({ error: "The college portal timed out. Please try again." });
     }
     return res.status(502).json({ error: "Could not reach the college portal. Try again later." });

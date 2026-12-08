@@ -1,10 +1,16 @@
-# Attendance Tracker — VIIT
+# Attendance Tracker — VIIT & NSRIT
 
 A student attendance application, live daily period tracker (7 periods for 23/24/25 batches and 8 periods for 26 batches), and what-if class planner for students of VIIT ([webprosindia.com/vignanit](https://webprosindia.com/vignanit/)).
 
 **Created by Sakkuru Bhomic**
 
-## How it works
+## NSRIT
+
+Ten-character roll numbers with `NU` in positions 3 and 4 open NSRIT Student Login. A student enters their personal portal password to load the attendance table from their signed-in profile. The dashboard displays the portal’s overall percentage, classes attended and held, subject breakdown, and subject what-if calculator. Each lookup uses a new session. The tracker keeps NSRIT reports and passwords out of persistent storage.
+
+Students using the college’s shared initial password can open the official portal and paste their own attendance table using **Use a report from Student Login**. The browser reads the pasted report locally. [NSRIT student portal](https://www.webprosindia.com/nsrit/Default.aspx)
+
+## VIIT
 
 1. Student enters only their **Roll Number** (e.g. `26L31A05DJ` or `25L31A0501`) — no password entry needed on the client.
 2. The backend (`api/attendance.js`) maintains a shared, persistent portal session with automatic expiry recovery and short-lived per-roll caching.
