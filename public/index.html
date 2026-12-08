@@ -2240,11 +2240,6 @@
     .nsrit-auto-row code { font-family: inherit; font-weight: 700; color: var(--text-secondary); }
     .nsrit-link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
     #nsritFields .form-input { padding-left: 1rem; text-transform: none; }
-    #nsritFields details { margin: .8rem 0 1rem; font-size: .86rem; color: var(--text-secondary); }
-    #nsritFields summary { cursor: pointer; }
-    #nsritFields details p { margin: .65rem 0; line-height: 1.5; }
-    #nsritFields a { color: var(--accent); }
-    #nsritReport { min-height: 90px; resize: vertical; padding: .5rem; }
   </style>
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
 </head>
@@ -2368,13 +2363,6 @@
                 </label>
                 <input type="password" class="form-input" id="nsritPassword" placeholder="Enter your NSRIT password" maxlength="256" autocomplete="current-password">
               </div>
-              <details id="nsritImport">
-                <summary>Use a report from Student Login</summary>
-                <p>Sign in to the <a href="https://www.webprosindia.com/nsrit/Default.aspx" target="_blank" rel="noopener noreferrer">NSRIT student portal</a>. Copy your attendance table, including its headings and Total row, from your profile or Performance (Present).</p>
-                <label class="field-label" for="nsritReport">Attendance table</label>
-                <textarea class="form-input" id="nsritReport" maxlength="100000" spellcheck="false"></textarea>
-                <button type="button" id="importReportBtn" class="btn-xs">Show report</button>
-              </details>
             </div>
 
             <label class="remember-row" id="rememberVignanRow">
@@ -2864,8 +2852,6 @@
         nsritPasswordPrompted = false;
         sessionNsritPassword = null;
         document.getElementById('nsritPassword').value = '';
-        document.getElementById('nsritReport').value = '';
-        document.getElementById('nsritImport').open = false;
         hideError();
         updateCollegeForm();
       });
@@ -2883,22 +2869,6 @@
         updateCollegeForm();
         const rollNo = document.getElementById('rollNoInput').value.trim().toUpperCase();
         if (/^[A-Z0-9]{2}NU[A-Z0-9]{6}$/.test(rollNo)) performLookup(rollNo, false);
-      });
-      document.getElementById('importReportBtn').addEventListener('click', async () => {
-        const rollNo = document.getElementById('rollNoInput').value.trim().toUpperCase();
-        if (!/^[A-Z0-9]{2}NU[A-Z0-9]{6}$/.test(rollNo)) return showError('Enter your full 10-character NSRIT roll number.');
-        const version = ++lookupVersion;
-        try {
-          const { parsePastedReport } = await import('/nsrit-report.mjs');
-          if (version !== lookupVersion) return;
-          const report = parsePastedReport(document.getElementById('nsritReport').value);
-          hideError();
-          const data = { college: 'NSRIT', imported: true, rollNo, ...report, fetchedAt: new Date().toISOString() };
-          saveSnapshot(data);
-          showDashboard(data);
-        } catch (error) {
-          showError(error.message);
-        }
       });
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -3021,14 +2991,6 @@
       let nsritPassword = null;
       if (nsrit) {
         if (inDashboard && forceRefresh) {
-          if (currentAttendanceData?.imported) {
-            showLoginView();
-            nsritPasswordPrompted = true;
-            updateCollegeForm();
-            document.getElementById('nsritImport').open = true;
-            passwordField.focus();
-            return;
-          }
           if (currentAttendanceData?.usedDefaultPassword) {
             nsritPassword = 'webcap';
           } else if (sessionNsritPassword) {
@@ -3043,7 +3005,7 @@
           }
         } else if (nsritPasswordPrompted) {
           if (!passwordField.value) {
-            showError('Enter your NSRIT student password or paste your attendance table.');
+            showError('Enter your NSRIT portal password.');
             passwordField.focus();
             return;
           }
@@ -3095,10 +3057,7 @@
           } else {
             setLoading(false);
             showError(data.error || 'Could not retrieve attendance for that roll number.');
-            if (nsrit) {
-              if (res.status === 422) document.getElementById('nsritImport').open = true;
-              else passwordField.focus();
-            }
+            if (nsrit) passwordField.focus();
             triggerShake(loginCard);
           }
           return;
@@ -3185,7 +3144,6 @@
       document.getElementById('syncNowBtn').disabled = false;
       document.getElementById('syncLabel').textContent = 'Sync Fresh';
       document.getElementById('nsritPassword').value = '';
-      document.getElementById('nsritReport').value = '';
       skeletonView.classList.remove('active');
       loginView.classList.remove('active');
       loginView.style.display = 'none';
@@ -3201,13 +3159,11 @@
       const speedBadge = document.getElementById('responseTimeBadge');
       if (isCached && timestamp) {
         snapText.textContent = `Saved snapshot (${getTimeElapsed(timestamp)})`;
-      } else if (nsrit && data.imported) {
-        snapText.textContent = 'Imported NSRIT report';
       } else {
         snapText.textContent = data.cached ? 'Live (instant cache)' : 'Live college sync';
       }
       const ts = data.fetchedAt ? new Date(data.fetchedAt) : new Date(timestamp || Date.now());
-      updatedEl.textContent = `${data.imported ? 'Imported' : 'Updated'} ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      updatedEl.textContent = `Updated ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       if (typeof data.responseTimeMs === 'number') {
         speedBadge.style.display = 'inline-flex';
         speedBadge.textContent = `⚡ ${(data.responseTimeMs / 1000).toFixed(2)}s`;
@@ -3250,8 +3206,6 @@
       sessionNsritPassword = null;
       hideError();
       document.getElementById('nsritPassword').value = '';
-      document.getElementById('nsritReport').value = '';
-      document.getElementById('nsritImport').open = false;
       if (typewriterTimer) {
         clearTimeout(typewriterTimer);
         typewriterTimer = null;

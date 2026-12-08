@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/attendance.js';
-import { parsePastedReport } from '../public/nsrit-report.mjs';
+import { parseAttendanceRows } from '../lib/nsrit-report.js';
 import { readAcademicCalendar, readRegister } from '../lib/nsrit-register.js';
 
 const nsritRoll = '00NU000000';
@@ -43,13 +43,12 @@ async function post(body) {
   return handler({ method: 'POST', headers: {}, body }, res);
 }
 
-test('pasted report uses portal totals and rejects a partial table', () => {
-  const text = table.map(row => row.join('\t')).join('\n');
-  const report = parsePastedReport(text);
+test('NSRIT attendance table parser reads portal totals and rejects partial tables', () => {
+  const report = parseAttendanceRows(table);
   assert.deepEqual(report.overall, { total: 20, attended: 19, percentage: 95 });
   assert.equal(report.subjects.length, 2);
-  assert.throws(() => parsePastedReport(text.split('\n').slice(0, 2).join('\n')));
-  assert.throws(() => parsePastedReport(text.replace('2\t1\t50', '2\t9\t50')));
+  assert.throws(() => parseAttendanceRows(table.slice(0, 2)));
+  assert.throws(() => parseAttendanceRows([table[0], ['1', 'Workshop', '2', '9', '50'], table[2], table[3]]));
 });
 
 test('NSRIT tries default password webcap first and prompts on rejection', async t => {
