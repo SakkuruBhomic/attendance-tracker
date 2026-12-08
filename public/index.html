@@ -2231,11 +2231,6 @@
     #nsritFields[hidden], #nsritAutoRow[hidden], .remember-row[hidden], .summary-only .today-bunk-box,
     .summary-only #dailyLiveSection, .summary-only .section-tabs,
     .summary-only .skip-breakdown-pills { display: none; }
-    .nsrit-dashboard #dailyPeriodsGrid { grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); }
-    .nsrit-dashboard #dailyPeriodsGrid .period-slot-num { white-space: normal; overflow-wrap: anywhere; }
-    .nsrit-dashboard .register-subject-marks { text-align: left; white-space: normal; }
-    .nsrit-reg-chips { display: flex; flex-wrap: wrap; gap: 0.38rem 0.7rem; align-items: center; }
-    .nsrit-reg-subj { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; color: var(--text-primary); }
     .nsrit-auto-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: -0.45rem 0 0.95rem; font-size: 0.77rem; color: var(--text-muted); }
     .nsrit-auto-row code { font-family: inherit; font-weight: 700; color: var(--text-secondary); }
     .nsrit-link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -2308,8 +2303,8 @@
         <!-- Original animated daily period preview strip -->
         <div class="preview-strip" aria-hidden="true">
           <div class="preview-strip-left">
-            <div class="preview-strip-title">Live College Period Feed</div>
-            <div class="preview-strip-sub">VIIT (P1–P7 / P1–P8) • NSRIT Register</div>
+            <div class="preview-strip-title">Today's Live Period Feed</div>
+            <div class="preview-strip-sub">7 Periods (NSRIT &amp; VIIT 23–25) • 8 Periods (VIIT 26)</div>
           </div>
           <div class="preview-dots">
             <div class="preview-dot"></div>
@@ -2718,7 +2713,7 @@
     const THEME_STORAGE_KEY = 'vignan_theme_preference';
 
     function getPeriodsPerDay(data = currentAttendanceData) {
-      if (data?.college === 'NSRIT') return data.daywise?.periodsPerDay || 1;
+      if (data?.college === 'NSRIT') return 7;
       const rollNo = String(data?.rollNo || '').trim().toUpperCase();
       if (/^(23|24|25)/.test(rollNo)) return 7;
       const fromApi = data?.daywise?.periodsPerDay;
@@ -2727,8 +2722,9 @@
       return 8;
     }
 
-    function updatePeriodLabels(periodsPerDay) {
-      document.getElementById('brandSubText').textContent = `VIIT • ${periodsPerDay}-Period Sync`;
+    function updatePeriodLabels(periodsPerDay, college = currentAttendanceData?.college) {
+      const prefix = college === 'NSRIT' ? 'NSRIT' : 'VIIT';
+      document.getElementById('brandSubText').textContent = `${prefix} • ${periodsPerDay}-Period Sync`;
       document.getElementById('todayBunkTitle').textContent = `Simulate Today's Periods (1–${periodsPerDay})`;
       document.getElementById('dailyLiveSection').setAttribute('aria-label', `Today's ${periodsPerDay}-period live attendance`);
       document.getElementById('plannerTabBtn').textContent = `End-of-Day Planner (${periodsPerDay}/day)`;
@@ -3173,29 +3169,11 @@
 
       renderStudentHeader(data);
       document.querySelector('#dailyLiveSection h3').textContent = "Today's Live Attendance";
-      if (nsrit) {
-        const n = getPeriodsPerDay(data);
-        updatePeriodLabels(n);
-        document.getElementById('brandSubText').textContent = `NSRIT • ${n}-Class Sync`;
-        document.querySelector('[data-tab="subjects"]').click();
-        if (data.daywise) {
-          document.getElementById('todayBunkTitle').textContent = `Simulate Upcoming Classes (1–${n})`;
-          document.getElementById('registerTitle').textContent = 'Day-by-Day Attendance Register';
-          document.getElementById('dailyLiveSection').setAttribute('aria-label', 'Daily subject attendance');
-          document.getElementById('plannerSubtitle').textContent = `Projects attendance across remaining college days using ${n} classes per working day.`;
-          renderDailyLiveCard(data.daywise);
-          renderTodaySimulator();
-          renderEndOfDayPlanner();
-          renderDaywiseRegister();
-        }
-        renderOverallMeter(data.overall);
-      } else {
-        updatePeriodLabels(getPeriodsPerDay(data));
-        renderDailyLiveCard(data.daywise);
-        renderTodaySimulator();
-        updateSimulatedOverallAndPlanner();
-        renderDaywiseRegister();
-      }
+      updatePeriodLabels(getPeriodsPerDay(data), data.college);
+      renderDailyLiveCard(data.daywise);
+      renderTodaySimulator();
+      updateSimulatedOverallAndPlanner();
+      renderDaywiseRegister();
       renderSubjectList();
       startTypewriterPlaceholder(data.subjects || []);
     }
@@ -3428,26 +3406,6 @@
       const caption = document.getElementById('dailyLiveCaption');
       const latestHint = document.getElementById('dailyLatestHint');
 
-      if (currentAttendanceData.college === 'NSRIT') {
-        const day = daywise.latestDay;
-        const todayParts = (daywise.todayDate || '').split('/');
-        const isToday = todayParts.length >= 2 && day.date === `${todayParts[0]}/${todayParts[1]}`;
-        document.querySelector('#dailyLiveSection h3').textContent = isToday ? "Today's Live Attendance" : 'Latest Recorded Attendance';
-        datePill.textContent = `${day.fullDate || day.date}${day.day ? ` (${day.day})` : ''}`;
-        countsRow.innerHTML = `<span class="count-pill count-pill-safe tabular-nums">${day.presentCount} Present</span>
-          <span class="count-pill count-pill-crit tabular-nums">${day.absentCount} Absent</span>`;
-        grid.innerHTML = day.entries.map(({subject, marks}) => {
-          const score = marks.filter(m => m === 'P').length;
-          const state = score === marks.length ? 'P' : score === 0 ? 'A' : 'U';
-          return `<div class="period-slot-card state-${state}">
-            <span class="period-slot-num">${escapeHtml(subject)}</span>
-            <span class="period-slot-mark">${marks.map(escapeHtml).join(' ')}</span>
-            <span class="period-slot-label">${score} of ${marks.length} present</span></div>`;
-        }).join('');
-        caption.textContent = 'Subject-wise marks from the NSRIT Academic Register.';
-        latestHint.textContent = daywise.reportDate ? `Portal date: ${daywise.reportDate}` : '';
-        return;
-      }
       grid.style.setProperty('--periods-count', String(periodsPerDay));
 
       const hasToday = Boolean(daywise?.hasTodayRecord && daywise.today);
@@ -3473,8 +3431,10 @@
         const stateCls = mark === 'P' ? 'state-P' : (mark === 'A' ? 'state-A' : 'state-U');
         const label = mark === 'P' ? 'Present' : (mark === 'A' ? 'Absent' : 'Unmarked');
         const glyph = mark === 'P' ? 'P' : (mark === 'A' ? 'A' : '—');
+        const subj = daywise?.today?.periodSubjects?.[idx];
+        const title = subj ? `Period ${idx + 1} (${subj}): ${label}` : `Period ${idx + 1}: ${label}`;
         return `
-          <div class="period-slot-card ${stateCls}" title="Period ${idx + 1}: ${label}">
+          <div class="period-slot-card ${stateCls}" title="${escapeHtml(title)}">
             <span class="period-slot-num">P${idx + 1}</span>
             <span class="period-slot-mark">${glyph}</span>
             <span class="period-slot-label">${label}</span>
@@ -3509,9 +3469,7 @@
       grid.innerHTML = periods.map((real, idx) => {
         const ov = todaySimOverrides[idx];
         const simClass = ov === 'miss' ? 'sim-miss' : (ov === 'attend' ? 'sim-attend' : '');
-        const title = currentAttendanceData.college === 'NSRIT'
-          ? `Planned class ${idx + 1}: ${ov || 'unset'}`
-          : real === 'P'
+        const title = real === 'P'
           ? `P${idx + 1} (Marked P): click to simulate missing`
           : (real === 'A'
             ? `P${idx + 1} (Marked A): click to simulate attending`
@@ -3526,25 +3484,19 @@
       }).join('');
 
       if (!hasOverrides) {
-        hintEl.textContent = currentAttendanceData.college === 'NSRIT'
-          ? 'Tap a class to cycle through attend, miss and clear.'
-          : `Tap periods 1–${periodsPerDay} to simulate bunking unmarked slots or flipping today’s P/A status.`;
+        hintEl.textContent = `Tap periods 1–${periodsPerDay} to simulate bunking unmarked slots or flipping today’s P/A status.`;
       } else {
         const { deltaAtt, deltaHeld } = getTodaySimulationDelta();
         const parts = [];
         if (deltaAtt !== 0) parts.push(`${deltaAtt > 0 ? '+' : ''}${deltaAtt} attended`);
         if (deltaHeld !== 0) parts.push(`${deltaHeld > 0 ? '+' : ''}${deltaHeld} held`);
-        const label = currentAttendanceData.college === 'NSRIT' ? 'Planned classes' : 'Simulated today';
-        hintEl.innerHTML = `<strong class="text-safe">${label}:</strong> ${parts.join(', ') || 'No change'}`;
+        hintEl.innerHTML = `<strong class="text-safe">Simulated today:</strong> ${parts.join(', ') || 'No change'}`;
       }
     }
 
     function toggleTodayPeriod(idx) {
       const real = getTodayPeriodArray()[idx] || '-';
-      if (currentAttendanceData.college === 'NSRIT') {
-        if (todaySimOverrides[idx] === 'miss') delete todaySimOverrides[idx];
-        else todaySimOverrides[idx] = todaySimOverrides[idx] === 'attend' ? 'miss' : 'attend';
-      } else if (todaySimOverrides[idx]) {
+      if (todaySimOverrides[idx]) {
         delete todaySimOverrides[idx];
       } else {
         todaySimOverrides[idx] = real === 'A' ? 'attend' : 'miss';
@@ -3624,10 +3576,6 @@
 
       const cursor = new Date(todayDate);
       let dayOffset = 0;
-      if (currentAttendanceData.college === 'NSRIT') {
-        cursor.setDate(cursor.getDate() + 1);
-        dayOffset = 1;
-      }
 
       while (cursor <= endDate) {
         const iso = toIsoDate(cursor);
@@ -3819,25 +3767,6 @@
       const metaEl = document.getElementById('registerSemMeta');
       const dw = currentAttendanceData?.daywise;
 
-      if (currentAttendanceData?.college === 'NSRIT' && dw) {
-        thead.innerHTML = '<tr><th>Date</th><th>Day</th><th>Subject Marks</th><th>P</th><th>A</th></tr>';
-        const semParts = [
-          dw.semesterStart && dw.semesterEnd ? `${dw.semesterStart} → ${dw.semesterEnd}` : null,
-          'NSRIT Academic Register',
-        ].filter(Boolean);
-        metaEl.textContent = semParts.join(' • ');
-        const days = dw.recentDays.filter(day => activeRegFilter !== 'absent' || day.absentCount > 0);
-        emptyEl.style.display = days.length ? 'none' : 'block';
-        tbody.innerHTML = days.map(day => {
-          const subjects = day.entries.map(({ subject, marks }) => {
-            const badges = marks.map(mark => `<span class="reg-chip reg-${mark === 'P' ? 'P' : 'A'}">${escapeHtml(mark)}</span>`).join('');
-            return `<span class="nsrit-reg-subj"><span>${escapeHtml(subject)}</span>${badges}</span>`;
-          }).join('');
-          return `<tr class="tabular-nums"><td><strong>${escapeHtml(day.fullDate || day.date)}</strong></td><td>${escapeHtml(day.day || '—')}</td><td class="register-subject-marks"><div class="nsrit-reg-chips">${subjects || '—'}</div></td>
-            <td class="text-safe"><strong>${day.presentCount}</strong></td><td class="${day.absentCount > 0 ? 'text-crit' : ''}"><strong>${day.absentCount}</strong></td></tr>`;
-        }).join('');
-        return;
-      }
       const periodHeaders = Array.from({ length: periodsPerDay }, (_, i) => `<th>P${i + 1}</th>`).join('');
       thead.innerHTML = `
         <tr>
@@ -3878,7 +3807,9 @@
           const mark = r.periods?.[i] || '-';
           const cls = mark === 'P' ? 'reg-P' : (mark === 'A' ? 'reg-A' : 'reg-U');
           const txt = mark === '-' ? '—' : mark;
-          return `<td><span class="reg-chip ${cls}">${txt}</span></td>`;
+          const subj = r.periodSubjects?.[i];
+          const title = subj ? ` title="${escapeHtml(subj)}"` : '';
+          return `<td><span class="reg-chip ${cls}"${title}>${txt}</span></td>`;
         }).join('');
 
         return `

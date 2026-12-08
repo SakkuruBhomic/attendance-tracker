@@ -6,7 +6,7 @@ A student attendance application, live daily period tracker (7 periods for 23/24
 
 ## NSRIT
 
-Ten-character roll numbers with `NU` in positions 3 and 4 automatically route to NSRIT Student Login. The tracker first tries the default student password (`webcap`) automatically; if the portal rejects it, it prompts the student for their personal NSRIT password. It loads overall and subject attendance from `StudentProfile.aspx`, daily subject marks from `studentacadamicregister.aspx`, and semester dates from `AcademicCalenderReport.aspx` in parallel so the dashboard, planner, and register match the VIIT experience. Each lookup uses an isolated session with zero server-side credential or student-data caching, while students can optionally keep a local snapshot on their device. [NSRIT student portal](https://www.webprosindia.com/nsrit/Default.aspx)
+Ten-character roll numbers with `NU` in positions 3 and 4 automatically route to NSRIT Student Login. The tracker first tries the default student password (`webcap`) automatically; if the portal rejects it, it prompts the student for their personal NSRIT password. It loads overall and subject attendance from `StudentProfile.aspx`, daily marks from `studentacadamicregister.aspx`, weekly 7-period timetable slots from `TimeTableReport.aspx`, and semester dates from `AcademicCalenderReport.aspx` in parallel so the dashboard, 7-period live card, End-of-Day Planner (`7/day`), and `P1–P7` Daywise Register match the VIIT experience. Lookups use isolated portal sessions with short-lived per-credential server caching (2 min) and optional local browser snapshots. [NSRIT student portal](https://www.webprosindia.com/nsrit/Default.aspx)
 
 ## VIIT
 

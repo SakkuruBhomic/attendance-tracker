@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/attendance.js';
 import { parseAttendanceRows } from '../lib/nsrit-report.js';
-import { readAcademicCalendar, readRegister } from '../lib/nsrit-register.js';
+import { readAcademicCalendar, readRegister, readTimeTable } from '../lib/nsrit-register.js';
 
 const nsritRoll = '00NU000000';
 const table = [
@@ -15,22 +15,29 @@ const reportHtml = '<table class="cellBorder">' + table.map(row =>
   '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</table>';
 
 const calendarHtml = '<table><tr><td>1</td><td>31/08/2026</td><td>02/01/2027</td><td>Sem 1</td></tr></table>';
+const timetableHtml = `'<table><tr><td>Day of week</td><td>Period 1</td><td>Period 2</td><td>Period 3</td><td>Lunch</td><td>Period 4</td><td>Period 5</td><td>Period 6</td><td>Period 7</td></tr>'
+  + '<tr><td>Mon</td><td>Lab\\\\Lab</td><td>Lab\\\\Lab</td><td>Maths</td><td></td><td>Physics</td><td>English</td><td>CS</td><td>Club</td></tr>'
+  + '<tr><td>Tue</td><td>Maths</td><td>Physics</td><td>Lab</td><td></td><td>English</td><td>CS</td><td>Club</td><td>Sports</td></tr></table>'`;
 const register = '<table><tr><td class="reportData2">:&nbsp;' + nsritRoll + '</td></tr></table>' +
   '<table><tr><td>Sl.No</td><td>Subject</td><td>07/12</td><td>08/12</td><td>Atted/Held</td></tr>' +
   '<tr><td>1</td><td>Lab</td><td>P&nbsp;P</td><td>A</td><td>2/3</td></tr>' +
   '<tr><td>2</td><td>Maths</td><td>-</td><td>P</td><td>1/1</td></tr></table>';
 
-test('NSRIT Academic Register groups multiple marks by subject and day', () => {
+test('NSRIT Academic Register maps marks into 7-period VIIT format', () => {
   const cal = readAcademicCalendar(calendarHtml);
+  const tt = readTimeTable(timetableHtml);
   assert.deepEqual(cal, { semesterStart: '31/08/2026', semesterEnd: '02/01/2027' });
-  const dw = readRegister(register, nsritRoll, cal);
-  assert.equal(dw.periodsPerDay, 2);
+  const dw = readRegister(register, nsritRoll, cal, tt);
+  assert.equal(dw.periodsPerDay, 7);
   assert.equal(dw.semesterEnd, '02/01/2027');
-  assert.deepEqual(dw.recentDays.map(d => [d.date, d.day, d.presentCount, d.absentCount]), [
-    ['08/12', 'Tue', 1, 1],
-    ['07/12', 'Mon', 2, 0],
+  assert.deepEqual(dw.recentDays.map(d => [d.date, d.day, d.presentCount, d.absentCount, d.unmarkedCount]), [
+    ['08/12/2026', 'Tue', 1, 1, 5],
+    ['07/12/2026', 'Mon', 2, 0, 5],
   ]);
-  assert.deepEqual(dw.recentDays[1].entries, [{subject:'Lab', marks:['P','P']}]);
+  // 08/12 (Tue): Maths=P1 (P), Lab=P3 (A)
+  assert.deepEqual(dw.recentDays[0].periods, ['P', '-', 'A', '-', '-', '-', '-']);
+  // 07/12 (Mon): Lab=P1,P2 (P,P)
+  assert.deepEqual(dw.recentDays[1].periods, ['P', 'P', '-', '-', '-', '-', '-']);
   assert.equal(readRegister(register, 'DIFFERENT'), null);
   assert.equal(readRegister(register.replace('P&nbsp;P','?'), nsritRoll), null);
 });
@@ -76,6 +83,8 @@ test('NSRIT tries default password webcap first and prompts on rejection', async
     }
     if (path.endsWith('/studentacadamicregister.aspx')) return new Response(register);
     if (path.endsWith('/AcademicCalenderReport.aspx')) return new Response(calendarHtml);
+    if (path.endsWith('/TimeTableReport.aspx')) return new Response('<script src="/nsrit/ajax/Academics_TimeTableReport,App_Web_timetablereport.aspx.fixture.ashx"></script>');
+    if (path.includes('Academics_TimeTableReport')) return new Response(timetableHtml);
     reportRequests++;
     assert.equal(options.body, 'RollNo=' + nsritRoll + '\nisImageDisplay=false');
     return new Response('<table><tr><td>' + reportOwner + '</td></tr></table>' + reportHtml);
@@ -92,27 +101,35 @@ test('NSRIT tries default password webcap first and prompts on rejection', async
   assert.equal(defaultResult.data.usedDefaultPassword, true);
   assert.equal(defaultResult.data.overall.percentage, 95);
   assert.equal(defaultResult.data.subjects.length, 2);
+  assert.equal(defaultResult.data.daywise.periodsPerDay, 7);
   assert.equal(defaultResult.data.daywise.recentDays.length, 2);
   assert.equal(defaultResult.data.daywise.semesterEnd, '02/01/2027');
 
-  // If student changed password, omitted password fails with 401 + needsPassword
+  // If student changed password, omitted password fails with 401 + needsPassword (bypassing webcap cache via refresh)
   acceptedPassword = 'fixture-password';
-  const rejectedDefault = await post({ rollNo: nsritRoll });
+  const rejectedDefault = await post({ rollNo: nsritRoll, refresh: true });
   assert.equal(rejectedDefault.status, 401);
   assert.equal(rejectedDefault.data.needsPassword, true);
 
-  // Supplying personal password succeeds
+  // Supplying personal password succeeds and caches only for matching password
   const customResult = await post({ rollNo: nsritRoll, password: 'fixture-password' });
   assert.equal(customResult.status, 200);
   assert.equal(customResult.data.usedDefaultPassword, false);
-  assert.equal(loginAttempts, 3);
+  assert.equal(customResult.data.cached, false);
+  const callsBeforeCache = fetchMock.mock.callCount();
+  const cachedResult = await post({ rollNo: nsritRoll, password: 'fixture-password' });
+  assert.equal(cachedResult.status, 200);
+  assert.equal(cachedResult.data.cached, true);
+  assert.equal(fetchMock.mock.callCount(), callsBeforeCache);
+  assert.equal((await post({ rollNo: nsritRoll, password: 'wrong-password' })).status, 401);
+  assert.equal(loginAttempts, 4);
 
   owner = 'DIFFERENT';
-  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password' })).status, 502);
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 502);
   assert.equal(reportRequests, 2);
   owner = nsritRoll;
   reportOwner = 'DIFFERENT';
-  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password' })).status, 502);
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 502);
 });
 
 test('Vignan keeps its roll-only lookup, shared session, cache and daily period counts', async t => {

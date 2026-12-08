@@ -592,7 +592,7 @@ export default async function handler(req, res) {
       if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
         return res.status(403).json({ error: "Open Attendance Tracker to sign in." });
       }
-      const data = await lookupNsrit(rollNo, body.password);
+      const data = await lookupNsrit(rollNo, body.password, forceRefresh);
       return res.status(200).json(data);
     }
     const data = await lookupAttendance(rollNo, forceRefresh);
