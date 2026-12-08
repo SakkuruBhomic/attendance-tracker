@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Attendance Tracker — VIIT</title>
-  <meta name="description" content="Instant student attendance lookup, live period-by-period daily tracking, what-if simulator, and end-of-day planner for VIIT students.">
+  <title>Attendance Tracker — VIIT &amp; NSRIT</title>
+  <meta name="description" content="Check overall and subject attendance for VIIT and NSRIT students.">
   <meta name="theme-color" content="#080C14">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
@@ -2228,6 +2228,10 @@
     .bg-safe { background-color: var(--status-safe) !important; }
     .bg-warn { background-color: var(--status-warn) !important; }
     .bg-crit { background-color: var(--status-crit) !important; }
+    #nsritFields[hidden], .remember-row[hidden], .summary-only .today-bunk-box,
+    .summary-only #dailyLiveSection, .summary-only .section-tabs,
+    .summary-only .skip-breakdown-pills { display: none; }
+    #nsritFields .form-input { padding-left: 1rem; text-transform: none; }
   </style>
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
 </head>
@@ -2245,7 +2249,7 @@
         </div>
         <div class="brand-text">
           <h1><em>Attendance</em>Tracker</h1>
-          <span id="brandSubText">VIIT • Live Attendance Sync</span>
+          <span id="brandSubText">VIIT &amp; NSRIT</span>
         </div>
       </a>
 
@@ -2287,17 +2291,17 @@
 
         <div class="hero-badge">
           <span class="live-dot"><span class="live-pulse-ring"></span></span>
-          Live VIIT Attendance Sync
+          Live College Attendance Sync
         </div>
 
         <h2 class="hero-title">Check Attendance. <span>Instantly.</span></h2>
-        <p class="hero-subtitle">Enter your roll number to view your live attendance percentage, daily periods (P1–P7 / P1–P8), subject breakdown, and skip planner.</p>
+        <p class="hero-subtitle">Enter your roll number to view your live attendance percentage, daily attendance, subject breakdown, and skip planner.</p>
 
         <!-- Original animated daily period preview strip -->
         <div class="preview-strip" aria-hidden="true">
           <div class="preview-strip-left">
             <div class="preview-strip-title">Today's Live Period Feed</div>
-            <div class="preview-strip-sub">7 Periods (23/24/25) • 8 Periods (26)</div>
+            <div class="preview-strip-sub">NSRIT &amp; VIIT ’23–25 (7 Periods) | VIIT ’26 (8 Periods)</div>
           </div>
           <div class="preview-dots">
             <div class="preview-dot"></div>
@@ -2325,7 +2329,7 @@
             <div class="field-group">
               <label for="rollNoInput" class="field-label">
                 <span>Student Roll Number</span>
-                <span style="color:var(--text-muted); font-weight:500;">No password required</span>
+                <span id="collegeHint" style="color:var(--text-muted); font-weight:500;">No password required</span>
               </label>
               <div class="input-wrapper">
                 <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2333,12 +2337,19 @@
                   <circle cx="12" cy="7" r="4"/>
                 </svg>
                 <input type="text" id="rollNoInput" name="rollNo" class="form-input"
-                       placeholder="e.g. 26L31A05DJ / 25L31A0501" required maxlength="20"
-                       autocapitalize="characters" autocomplete="off" spellcheck="false">
+                       placeholder="e.g. 26L31A05DJ / 26NU1A0501" required maxlength="20"
+                       autocapitalize="characters" autocomplete="username" spellcheck="false">
               </div>
             </div>
 
-            <label class="remember-row">
+            <div id="nsritFields" hidden>
+              <div class="field-group">
+                <label class="field-label" for="nsritPassword">Your NSRIT portal password</label>
+                <input type="password" class="form-input" id="nsritPassword" placeholder="Enter your NSRIT password" maxlength="256" autocomplete="current-password">
+              </div>
+            </div>
+
+            <label class="remember-row" id="rememberVignanRow">
               <input type="checkbox" id="rememberMe" checked>
               <span>Remember my roll number on this device</span>
             </label>
@@ -2355,7 +2366,7 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
-              <span>Fast roll-number lookup with zero analytics, zero ads, and zero password storage.</span>
+              <span id="privacyText">Your attendance comes from your college portal.</span>
             </div>
           </form>
         </div>
@@ -2403,7 +2414,7 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
               </svg>
-              Sync Fresh
+              <span id="syncLabel">Sync Fresh</span>
             </button>
             <button type="button" class="btn-xs btn-xs-danger" id="clearDataBtn">Clear Saved</button>
           </div>
@@ -2678,7 +2689,7 @@
         Created by <span>Sakkuru Bhomic</span>
       </div>
       <span>•</span>
-      <span>VIIT</span>
+      <span>VIIT &amp; NSRIT</span>
     </div>
   </footer>
 
@@ -2691,6 +2702,7 @@
     const THEME_STORAGE_KEY = 'vignan_theme_preference';
 
     function getPeriodsPerDay(data = currentAttendanceData) {
+      if (data?.college === 'NSRIT') return 7;
       const rollNo = String(data?.rollNo || '').trim().toUpperCase();
       if (/^(23|24|25)/.test(rollNo)) return 7;
       const fromApi = data?.daywise?.periodsPerDay;
@@ -2699,8 +2711,9 @@
       return 8;
     }
 
-    function updatePeriodLabels(periodsPerDay) {
-      document.getElementById('brandSubText').textContent = `VIIT • ${periodsPerDay}-Period Sync`;
+    function updatePeriodLabels(periodsPerDay, college = currentAttendanceData?.college) {
+      const prefix = college === 'NSRIT' ? 'NSRIT' : 'VIIT';
+      document.getElementById('brandSubText').textContent = `${prefix} • ${periodsPerDay}-Period Sync`;
       document.getElementById('todayBunkTitle').textContent = `Simulate Today's Periods (1–${periodsPerDay})`;
       document.getElementById('dailyLiveSection').setAttribute('aria-label', `Today's ${periodsPerDay}-period live attendance`);
       document.getElementById('plannerTabBtn').textContent = `End-of-Day Planner (${periodsPerDay}/day)`;
@@ -2723,6 +2736,24 @@
     let calendarMonthOffset = { leave: 0, holiday: 0 };
     let typewriterTimer = null;
     let previousDisplayPct = 0;
+    let lookupVersion = 0;
+    let nsritPasswordPrompted = false;
+    let sessionNsritPassword = null;
+
+    function nsritRoll(roll) {
+      return roll.trim().slice(2, 4).toUpperCase() === 'NU';
+    }
+
+    function updateCollegeForm() {
+      const roll = document.getElementById('rollNoInput').value;
+      const nsrit = nsritRoll(roll);
+      document.getElementById('nsritFields').hidden = !(nsrit && nsritPasswordPrompted);
+      document.getElementById('collegeHint').textContent = nsrit
+        ? (nsritPasswordPrompted ? 'NSRIT • Student Password' : 'NSRIT')
+        : (roll.trim().length >= 4 ? 'VIIT • No password required' : 'No password required');
+      document.getElementById('btnText').textContent = 'Check Attendance';
+      document.getElementById('privacyText').textContent = 'Fast roll-number lookup with zero analytics, zero ads, and zero password storage.';
+    }
 
     // ── Init ─────────────────────────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
@@ -2731,6 +2762,7 @@
       initServiceWorker();
       setupEventListeners();
       checkSavedSnapshot();
+      updateCollegeForm();
     });
 
     // ── Theme Management ─────────────────────────────────────────────────────
@@ -2781,13 +2813,41 @@
           document.getElementById('rememberMe').checked = true;
         }
         if (snapshot?.data?.subjects) {
-          showDashboard(snapshot.data, true, snapshot.timestamp);
+          const isStaleNsrit = snapshot.data.college === 'NSRIT' && (
+            !snapshot.data.daywise ||
+            snapshot.data.daywise.periodsPerDay !== 7 ||
+            !Array.isArray(snapshot.data.daywise.latestDay?.periods)
+          );
+          if (isStaleNsrit) {
+            localStorage.removeItem(LOCAL_STORAGE_KEY);
+          } else {
+            showDashboard(snapshot.data, true, snapshot.timestamp);
+          }
         }
       } catch (_) {}
     }
 
     // ── Event Listeners ──────────────────────────────────────────────────────
+    function saveSnapshot(data) {
+      const remember = document.getElementById('rememberMe').checked;
+      try {
+        if (remember) {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ rollNo: data.rollNo, data, timestamp: Date.now() }));
+        } else {
+          localStorage.removeItem(LOCAL_STORAGE_KEY);
+        }
+      } catch (_) {}
+    }
+
     function setupEventListeners() {
+      document.getElementById('rollNoInput').addEventListener('input', () => {
+        lookupVersion++;
+        nsritPasswordPrompted = false;
+        sessionNsritPassword = null;
+        document.getElementById('nsritPassword').value = '';
+        hideError();
+        updateCollegeForm();
+      });
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         setTheme(current === 'dark' ? 'light' : 'dark', true);
@@ -2900,11 +2960,48 @@
         return;
       }
 
-      hideError();
+      const nsrit = nsritRoll(rollNo);
+      const passwordField = document.getElementById('nsritPassword');
+      if (nsrit && !/^[A-Z0-9]{2}NU[A-Z0-9]{6}$/.test(rollNo)) {
+        return showError('Enter your full 10-character NSRIT roll number.');
+      }
       const inDashboard = document.getElementById('dashboardView').classList.contains('active');
+      let nsritPassword = null;
+      if (nsrit) {
+        if (inDashboard && forceRefresh) {
+          if (currentAttendanceData?.usedDefaultPassword) {
+            nsritPassword = 'webcap';
+          } else if (sessionNsritPassword) {
+            nsritPassword = sessionNsritPassword;
+          } else {
+            showLoginView();
+            nsritPasswordPrompted = true;
+            updateCollegeForm();
+            showError('Enter your NSRIT portal password to refresh your attendance.');
+            passwordField.focus();
+            return;
+          }
+        } else if (nsritPasswordPrompted) {
+          if (!passwordField.value) {
+            showError('Enter your NSRIT portal password.');
+            passwordField.focus();
+            return;
+          }
+          nsritPassword = passwordField.value;
+        } else {
+          nsritPassword = 'webcap';
+        }
+      }
+      const version = ++lookupVersion;
+      const payload = { rollNo, refresh: forceRefresh };
+      if (nsrit) {
+        payload.password = nsritPassword;
+        passwordField.value = '';
+      }
+      hideError();
       if (inDashboard) {
         syncBtn.disabled = true;
-        syncBtn.textContent = 'Syncing…';
+        document.getElementById('syncLabel').textContent = 'Syncing…';
       } else {
         setLoading(true);
       }
@@ -2913,45 +3010,53 @@
         const res = await fetch('/api/attendance', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rollNo, refresh: forceRefresh }),
+          body: JSON.stringify(payload),
         });
         const data = await res.json();
+        if (version !== lookupVersion) return;
 
         if (!res.ok) {
+          if (nsrit && (res.status === 401 || data.needsPassword)) {
+            sessionNsritPassword = null;
+            nsritPasswordPrompted = true;
+          }
           if (inDashboard) {
             syncBtn.disabled = false;
-            syncBtn.textContent = 'Sync Fresh';
-            alert(data.error || 'Could not refresh attendance.');
+            document.getElementById('syncLabel').textContent = 'Sync Fresh';
+            if (nsrit && (res.status === 401 || data.needsPassword)) {
+              showLoginView();
+              nsritPasswordPrompted = true;
+              updateCollegeForm();
+              showError(data.error || 'Enter your NSRIT portal password.');
+              passwordField.focus();
+            } else {
+              alert(data.error || 'Could not refresh attendance.');
+            }
           } else {
             setLoading(false);
             showError(data.error || 'Could not retrieve attendance for that roll number.');
+            if (nsrit) passwordField.focus();
             triggerShake(loginCard);
           }
           return;
         }
 
-        if (document.getElementById('rememberMe').checked) {
-          try {
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
-              rollNo,
-              data,
-              timestamp: Date.now(),
-            }));
-          } catch (_) {}
-        } else {
-          localStorage.removeItem(LOCAL_STORAGE_KEY);
+        if (nsrit) {
+          sessionNsritPassword = data.usedDefaultPassword ? null : nsritPassword;
         }
+        saveSnapshot(data);
 
         if (inDashboard) {
           syncBtn.disabled = false;
-          syncBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg> Sync Fresh`;
+          document.getElementById('syncLabel').textContent = 'Sync Fresh';
         }
 
         showDashboard(data, false, Date.now());
       } catch (_) {
+        if (version !== lookupVersion) return;
         if (inDashboard) {
           syncBtn.disabled = false;
-          syncBtn.textContent = 'Sync Fresh';
+          document.getElementById('syncLabel').textContent = 'Sync Fresh';
         } else {
           setLoading(false);
           showError('Unable to reach server. Please check your connection.');
@@ -2981,7 +3086,7 @@
         loginView.style.display = 'none';
       } else {
         btn.disabled = false;
-        btnText.textContent = 'Check Attendance';
+        updateCollegeForm();
         btnArrow.style.display = 'inline-block';
         skeleton.classList.remove('active');
         loginView.style.display = 'block';
@@ -3011,6 +3116,12 @@
       const dashboardView = document.getElementById('dashboardView');
       const logoutBtn = document.getElementById('logoutBtn');
 
+      const nsrit = data.college === 'NSRIT';
+      dashboardView.classList.toggle('nsrit-dashboard', nsrit);
+      dashboardView.classList.toggle('summary-only', nsrit && !data.daywise);
+      document.getElementById('syncNowBtn').disabled = false;
+      document.getElementById('syncLabel').textContent = 'Sync Fresh';
+      document.getElementById('nsritPassword').value = '';
       skeletonView.classList.remove('active');
       loginView.classList.remove('active');
       loginView.style.display = 'none';
@@ -3038,22 +3149,28 @@
         speedBadge.style.display = 'none';
       }
 
-      updatePeriodLabels(getPeriodsPerDay(data));
       renderStudentHeader(data);
+      document.querySelector('#dailyLiveSection h3').textContent = "Today's Live Attendance";
+      updatePeriodLabels(getPeriodsPerDay(data), data.college);
       renderDailyLiveCard(data.daywise);
       renderTodaySimulator();
       updateSimulatedOverallAndPlanner();
-      renderSubjectList();
       renderDaywiseRegister();
+      renderSubjectList();
       startTypewriterPlaceholder(data.subjects || []);
     }
 
     function showLoginView() {
+      lookupVersion++;
+      nsritPasswordPrompted = false;
+      sessionNsritPassword = null;
+      hideError();
+      document.getElementById('nsritPassword').value = '';
       if (typewriterTimer) {
         clearTimeout(typewriterTimer);
         typewriterTimer = null;
       }
-      document.getElementById('brandSubText').textContent = 'VIIT • Live Attendance Sync';
+      document.getElementById('brandSubText').textContent = 'VIIT & NSRIT';
       const loginView = document.getElementById('loginView');
       const skeletonView = document.getElementById('skeletonView');
       const dashboardView = document.getElementById('dashboardView');
@@ -3084,7 +3201,8 @@
         nameEl.textContent = clean.split(/\s+/).map(capitalize).join(' ');
         nameEl.title = clean;
       } else {
-        nameEl.textContent = data.rollNo || 'Student';
+        nameEl.textContent = data.college === 'NSRIT' ? 'NSRIT Attendance' : (data.rollNo || 'Student');
+        nameEl.removeAttribute('title');
       }
 
       document.getElementById('rollBadge').textContent = data.rollNo || '—';
@@ -3135,7 +3253,10 @@
         const real = todayPeriods[i] || '-';
         const ov = todaySimOverrides[i];
         if (!ov) continue;
-        if (real === '-' && ov === 'miss') {
+        if (real === '-' && ov === 'attend') {
+          deltaAtt += 1;
+          deltaHeld += 1;
+        } else if (real === '-' && ov === 'miss') {
           deltaHeld += 1;
           unmarkedBunks += 1;
         } else if (real === 'P' && ov === 'miss') {
@@ -3164,7 +3285,8 @@
       const simTotal = Math.max(0, base.total + deltaHeld);
       const simPct = simTotal > 0 ? (simAtt / simTotal) * 100 : 0;
 
-      renderOverallMeter({ attended: simAtt, total: simTotal, percentage: simPct });
+      const originalReport = currentAttendanceData.college === 'NSRIT' && deltaAtt === 0 && deltaHeld === 0;
+      renderOverallMeter({ attended: simAtt, total: simTotal, percentage: originalReport ? base.percentage : simPct });
       renderEndOfDayPlanner();
     }
 
@@ -3291,8 +3413,10 @@
         const stateCls = mark === 'P' ? 'state-P' : (mark === 'A' ? 'state-A' : 'state-U');
         const label = mark === 'P' ? 'Present' : (mark === 'A' ? 'Absent' : 'Unmarked');
         const glyph = mark === 'P' ? 'P' : (mark === 'A' ? 'A' : '—');
+        const subj = daywise?.today?.periodSubjects?.[idx];
+        const title = subj ? `Period ${idx + 1} (${subj}): ${label}` : `Period ${idx + 1}: ${label}`;
         return `
-          <div class="period-slot-card ${stateCls}" title="Period ${idx + 1}: ${label}">
+          <div class="period-slot-card ${stateCls}" title="${escapeHtml(title)}">
             <span class="period-slot-num">P${idx + 1}</span>
             <span class="period-slot-mark">${glyph}</span>
             <span class="period-slot-label">${label}</span>
@@ -3401,10 +3525,14 @@
       const todayDate = parseDMY(dw?.reportDate || dw?.todayDate) || new Date();
       todayDate.setHours(0, 0, 0, 0);
 
+      const presentPct = (currentAttendanceData.college === 'NSRIT' && deltaAtt === 0 && deltaHeld === 0)
+        ? base.percentage
+        : liveInfo.pct;
+
       presentRowEl.innerHTML = `
         <div class="eod-row" style="cursor:default;">
           <span class="eod-date-cell">${formatPrettyDate(todayDate)}</span>
-          <span class="tabular-nums">${liveInfo.pct.toFixed(2)} %</span>
+          <span class="tabular-nums">${presentPct.toFixed(2)} %</span>
           <span class="tabular-nums">${liveAtt} / ${liveTotal}</span>
           <span class="eod-delta-pill ${liveInfo.isSafe ? 'safe' : 'need'} tabular-nums">${liveInfo.count}</span>
         </div>
@@ -3661,7 +3789,9 @@
           const mark = r.periods?.[i] || '-';
           const cls = mark === 'P' ? 'reg-P' : (mark === 'A' ? 'reg-A' : 'reg-U');
           const txt = mark === '-' ? '—' : mark;
-          return `<td><span class="reg-chip ${cls}">${txt}</span></td>`;
+          const subj = r.periodSubjects?.[i];
+          const title = subj ? ` title="${escapeHtml(subj)}"` : '';
+          return `<td><span class="reg-chip ${cls}"${title}>${txt}</span></td>`;
         }).join('');
 
         return `

@@ -1,7 +1,7 @@
 // Service Worker for VIIT Attendance Tracker
 // Caches static shell assets ONLY. Never caches /api/* requests.
 
-const CACHE_NAME = "att-tracker-shell-v4";
+const CACHE_NAME = "att-tracker-shell-v10";
 const STATIC_ASSETS = [
   "/",
   "/index.html",

@@ -1,7 +1,7 @@
 {
-  "name": "Attendance Tracker — VIIT",
+  "name": "Attendance Tracker — VIIT & NSRIT",
   "short_name": "Attendance",
-  "description": "Student attendance tracking, what-if class simulator, and detention threshold alerts for VIIT students.",
+  "description": "Overall and subject attendance for VIIT and NSRIT students.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080C14",
