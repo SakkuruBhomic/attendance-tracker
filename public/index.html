@@ -2825,7 +2825,16 @@
           document.getElementById('rememberMe').checked = true;
         }
         if (snapshot?.data?.subjects) {
-          showDashboard(snapshot.data, true, snapshot.timestamp);
+          const isStaleNsrit = snapshot.data.college === 'NSRIT' && (
+            !snapshot.data.daywise ||
+            snapshot.data.daywise.periodsPerDay !== 7 ||
+            !Array.isArray(snapshot.data.daywise.latestDay?.periods)
+          );
+          if (isStaleNsrit) {
+            localStorage.removeItem(LOCAL_STORAGE_KEY);
+          } else {
+            showDashboard(snapshot.data, true, snapshot.timestamp);
+          }
         }
       } catch (_) {}
     }
