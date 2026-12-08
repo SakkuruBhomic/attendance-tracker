@@ -62,39 +62,62 @@ test('NSRIT tries default password webcap first and prompts on rejection', async
   let owner = nsritRoll;
   let reportOwner = nsritRoll;
   let acceptedPassword = 'webcap';
+  let activeAshx = 'a2a1b31c.ashx';
+  let sendInitCookie = true;
+  let expectedViewState = 'v1';
+  let loginGets = 0;
   let reportRequests = 0;
+  let profilePageRequests = 0;
+  let timetablePageRequests = 0;
   let loginAttempts = 0;
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    const path = new URL(url).pathname;
+    const parsedUrl = new URL(url);
+    const path = parsedUrl.pathname;
     assert.ok(path.startsWith('/nsrit/'));
     if (path.endsWith('/Default.aspx') && options.method !== 'POST') {
-      return new Response('<form id=form1><input id=txtId2><input id=txtPwd2><input id=imgBtn2></form>', { headers: { 'Set-Cookie': 'init=fixture' } });
+      loginGets++;
+      const headers = sendInitCookie ? { 'Set-Cookie': 'init=fixture' } : {};
+      return new Response('<form id=form1><input type=hidden name="__VIEWSTATE" value="' + expectedViewState + '"><input id=txtId2><input id=txtPwd2><input id=imgBtn2></form>', { headers });
     }
     if (path.endsWith('/Default.aspx')) {
       loginAttempts++;
       assert.equal(options.body.get('txtId2'), nsritRoll);
-      assert.equal(options.headers.Cookie, 'init=fixture');
+      if (sendInitCookie) assert.equal(options.headers.Cookie, 'init=fixture');
+      if (options.body.get('__VIEWSTATE') !== expectedViewState) return new Response('ViewState Error', { status: 500 });
       if (options.body.get('txtPwd2') !== acceptedPassword) return new Response('<input id=txtPwd2>');
       return new Response(null, { status: 302, headers: { Location: '/nsrit/StudentMaster.aspx', 'Set-Cookie': 'account=test' } });
     }
     assert.match(options.headers.Cookie, /account=test/);
     if (path.endsWith('/StudentProfile.aspx')) {
-      return new Response('<input id="student_txtRollNo" value="' + owner + '"><script src="/nsrit/ajax/StudentProfile,App_Web_studentprofile.aspx.fixture.ashx"></script>');
+      profilePageRequests++;
+      return new Response('<input id="student_txtRollNo" value="' + owner + '"><script src="/nsrit/ajax/StudentProfile,App_Web_studentprofile.aspx.' + activeAshx + '"></script>');
     }
     if (path.endsWith('/studentacadamicregister.aspx')) return new Response(register);
     if (path.endsWith('/AcademicCalenderReport.aspx')) return new Response(calendarHtml);
-    if (path.endsWith('/TimeTableReport.aspx')) return new Response('<script src="/nsrit/ajax/Academics_TimeTableReport,App_Web_timetablereport.aspx.fixture.ashx"></script>');
-    if (path.includes('Academics_TimeTableReport')) return new Response(timetableHtml);
-    reportRequests++;
-    assert.equal(options.body, 'RollNo=' + nsritRoll + '\nisImageDisplay=false');
-    return new Response('<table><tr><td>' + reportOwner + '</td></tr></table>' + reportHtml);
+    if (path.endsWith('/TimeTableReport.aspx')) {
+      timetablePageRequests++;
+      return new Response('<script src="/nsrit/ajax/Academics_TimeTableReport,App_Web_timetablereport.aspx.' + activeAshx + '"></script>');
+    }
+    if (path.includes('Academics_TimeTableReport')) {
+      assert.equal(parsedUrl.searchParams.get('_session'), 'r');
+      if (!path.endsWith('.' + activeAshx)) return new Response('Not Found', { status: 404 });
+      return new Response(timetableHtml);
+    }
+    if (path.includes('StudentProfile,App_Web_studentprofile')) {
+      assert.equal(parsedUrl.searchParams.get('_session'), 'r');
+      if (!path.endsWith('.' + activeAshx)) return new Response('Not Found', { status: 404 });
+      reportRequests++;
+      assert.equal(options.body, 'RollNo=' + nsritRoll + '\nisImageDisplay=false');
+      return new Response('<table><tr><td>' + reportOwner + '</td></tr></table>' + reportHtml);
+    }
+    throw new Error('Unexpected NSRIT URL: ' + parsedUrl.pathname);
   });
 
   // Invalid roll format fails before touching portal
   assert.equal((await post({ rollNo: '00NU000' })).status, 400);
   assert.equal(fetchMock.mock.callCount(), 0);
 
-  // Default password webcap works automatically when password is omitted
+  // Default password webcap works automatically on 3-hop _session=r fast path (no extra page GETs)
   const defaultResult = await post({ rollNo: nsritRoll.toLowerCase() });
   assert.equal(defaultResult.status, 200);
   assert.equal(defaultResult.data.college, 'NSRIT');
@@ -104,6 +127,9 @@ test('NSRIT tries default password webcap first and prompts on rejection', async
   assert.equal(defaultResult.data.daywise.periodsPerDay, 7);
   assert.equal(defaultResult.data.daywise.recentDays.length, 2);
   assert.equal(defaultResult.data.daywise.semesterEnd, '02/01/2027');
+  assert.equal(profilePageRequests, 0);
+  assert.equal(timetablePageRequests, 0);
+  assert.equal(reportRequests, 1);
 
   // If student changed password, omitted password fails with 401 + needsPassword (bypassing webcap cache via refresh)
   acceptedPassword = 'fixture-password';
@@ -111,25 +137,48 @@ test('NSRIT tries default password webcap first and prompts on rejection', async
   assert.equal(rejectedDefault.status, 401);
   assert.equal(rejectedDefault.data.needsPassword, true);
 
-  // Supplying personal password succeeds and caches only for matching password
+  // When cached .ashx hash rotates (404), fallback checks StudentProfile.aspx ownership and rejects mismatched owner before calling discovered .ashx
+  activeAshx = 'fixture.ashx';
+  owner = 'DIFFERENT';
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password' })).status, 502);
+  assert.equal(profilePageRequests, 1);
+  assert.equal(reportRequests, 1);
+
+  // Supplying matching owner completes discovery, saves new .ashx, and caches only for matching password
+  owner = nsritRoll;
   const customResult = await post({ rollNo: nsritRoll, password: 'fixture-password' });
   assert.equal(customResult.status, 200);
   assert.equal(customResult.data.usedDefaultPassword, false);
   assert.equal(customResult.data.cached, false);
+  assert.equal(profilePageRequests, 2);
+  assert.equal(reportRequests, 2);
   const callsBeforeCache = fetchMock.mock.callCount();
   const cachedResult = await post({ rollNo: nsritRoll, password: 'fixture-password' });
   assert.equal(cachedResult.status, 200);
   assert.equal(cachedResult.data.cached, true);
   assert.equal(fetchMock.mock.callCount(), callsBeforeCache);
   assert.equal((await post({ rollNo: nsritRoll, password: 'wrong-password' })).status, 401);
-  assert.equal(loginAttempts, 4);
+  assert.equal(loginAttempts, 5);
 
-  owner = 'DIFFERENT';
-  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 502);
-  assert.equal(reportRequests, 2);
-  owner = nsritRoll;
+  // Subsequent refresh uses newly discovered .fixture.ashx directly (no page GETs) and rejects mismatched report table owner
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 200);
+  assert.equal(profilePageRequests, 2);
+  assert.equal(reportRequests, 3);
   reportOwner = 'DIFFERENT';
   assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 502);
+  assert.equal(reportRequests, 4);
+
+  // Cookie-less Default.aspx caches login hidden fields (2-hop path) and self-heals on ViewState mismatch
+  reportOwner = nsritRoll;
+  sendInitCookie = false;
+  const getsBeforeCache = loginGets;
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 200);
+  assert.equal(loginGets, getsBeforeCache + 1);
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 200);
+  assert.equal(loginGets, getsBeforeCache + 1);
+  expectedViewState = 'v2';
+  assert.equal((await post({ rollNo: nsritRoll, password: 'fixture-password', refresh: true })).status, 200);
+  assert.equal(loginGets, getsBeforeCache + 2);
 });
 
 test('Vignan keeps its roll-only lookup, shared session, cache and daily period counts', async t => {
