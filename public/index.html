@@ -2222,6 +2222,38 @@
       color: var(--accent);
     }
 
+    .footer-socials {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .social-icon-link {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      transition: transform var(--dur-micro) var(--ease-snappy), border-color var(--dur-micro), color var(--dur-micro), background var(--dur-micro);
+    }
+
+    .social-icon-link:hover {
+      transform: translateY(-1px);
+      color: var(--accent);
+      border-color: var(--border-focus);
+      background: var(--surface-elevated);
+    }
+
+    .social-icon-link:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
     .text-safe { color: var(--status-safe) !important; }
     .text-warn { color: var(--status-warn) !important; }
     .text-crit { color: var(--status-crit) !important; }
@@ -2690,6 +2722,24 @@
       </div>
       <span>•</span>
       <span>VIIT &amp; NSRIT</span>
+      <span>•</span>
+      <nav class="footer-socials" aria-label="Sakkuru Bhomic profiles">
+        <a class="social-icon-link" href="https://www.linkedin.com/in/sakkuru-bhomic-139738374/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+          </svg>
+        </a>
+        <a class="social-icon-link" href="https://www.hackerrank.com/profile/sbhomic11208" target="_blank" rel="noopener noreferrer" aria-label="HackerRank" title="HackerRank">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 0c1.285 0 9.75 4.886 10.392 6 .645 1.115.645 10.885 0 12S13.287 24 12 24s-9.75-4.885-10.395-6c-.641-1.115-.641-10.885 0-12C2.25 4.886 10.715 0 12 0zm2.295 6.799c-.141 0-.258.115-.258.258v3.875H9.963V7.057h.701a.14.14 0 0 0 .14-.14c0-.065-.035-.118-.083-.146L9.06 5.016a.178.178 0 0 0-.249 0L7.147 6.77a.14.14 0 0 0 .059.286h.702v10.01c0 .142.115.258.258.258h1.54a.259.259 0 0 0 .257-.258v-4.01h4.074v4.01h-.702a.14.14 0 0 0-.14.14c0 .065.035.118.084.145l1.66 1.756a.178.178 0 0 0 .25 0l1.663-1.756a.14.14 0 0 0-.059-.285h-.7V7.057a.259.259 0 0 0-.259-.258h-1.539z"/>
+          </svg>
+        </a>
+        <a class="social-icon-link" href="https://github.com/SakkuruBhomic/" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+          </svg>
+        </a>
+      </nav>
     </div>
   </footer>
 
